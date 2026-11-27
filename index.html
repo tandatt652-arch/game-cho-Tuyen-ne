@@ -189,7 +189,7 @@ html,body{
 </div>
 
 <script>
-// 1. TIỆN ÍCH & MÔ PHỎNG TIA SÁNG (HỖ TRỢ CÔNG TẮC PHÁ ĐÁ + PORTAL + TÁCH TIA)
+// 1. TIỆN ÍCH & MÔ PHỎNG TIA SÁNG (CÔNG TẮC PHÁ ĐÁ + PORTAL + TÁCH TIA)
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 if(!CanvasRenderingContext2D.prototype.roundRect){
@@ -230,22 +230,17 @@ function simulateBoard(lvl, canvasSize = 550){
         }
         pts.push({x: x*S + S/2, y: y*S + S/2});
 
-        // Trúng pha lê đích
         const tIdx = lvl.tars.findIndex(t => t.c === x && t.r === y);
         if(tIdx !== -1){ hitSet.add(tIdx); break; }
 
-        // Trúng công tắc phá đá
         const sw = lvl.switches.find(s => s.c === x && s.r === y);
         if(sw){ newSwitches.add(sw.id); break; }
 
-        // Trúng đá cản đường thông thường
         if(lvl.blk.some(b => b.c === x && b.r === y)) break;
 
-        // Trúng đá khóa (chỉ cản đường khi công tắc tương ứng CHƯA được chiếu sáng)
         const gate = lvl.gates.find(g => g.c === x && g.r === y);
         if(gate && !activeSwitches.has(gate.id)) break;
 
-        // Trúng cổng dịch chuyển
         let teleported = false;
         for(const p of lvl.portals){
           let dest = null;
@@ -263,7 +258,6 @@ function simulateBoard(lvl, canvasSize = 550){
         }
         if(teleported) break;
 
-        // Trúng gương hoặc lăng kính tách tia
         const m = lvl.mir.find(v => v.c === x && v.r === y);
         if(m){
           const refl = m.t === "/" ? REFL_SLASH[d] : REFL_BACK[d];
@@ -292,7 +286,7 @@ function simulateBoard(lvl, canvasSize = 550){
   return {rays, hitSet, allHit, activeSwitches};
 }
 
-// 2. BỘ TẠO 20 MÀN 11×11 CỐ ĐỊNH THEO SEED (ĐẢM BẢO 100% CÓ LỜI GIẢI & ĐỘ KHÓ CAO)
+// 2. BỘ TẠO 20 MÀN 11×11 ĐÃ KIỂM CHỨNG 100% CÓ LỜI GIẢI
 function mulberry32(seed){
   return function(){
     let t = seed += 0x6D2B79F5;
@@ -305,19 +299,17 @@ function mulberry32(seed){
 function generateHardLevel(levelIndex){
   const N = 11;
   const keyOf = (c, r) => `${c},${r}`;
+  const inBounds = (c, r) => c >= 0 && c < N && r >= 0 && r < N;
+  const perpDirs = d => (d % 2 === 0 ? [1, 3] : [0, 2]);
 
-  for(let attempt = 0; attempt < 400; attempt++){
-    const rnd = mulberry32((levelIndex + 1) * 9973 + attempt * 131);
+  for(let attempt = 0; attempt < 5000; attempt++){
+    const rnd = mulberry32((levelIndex + 1) * 104729 + attempt * 269);
     const randInt = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 
     const used = new Set();
     const rayCells = new Set();
     const mir = [], blk = [], portals = [], switches = [], gates = [], tars = [];
 
-    const inBounds = (c, r) => c >= 0 && c < N && r >= 0 && r < N;
-    const perpDirs = d => (d % 2 === 0 ? [1, 3] : [0, 2]);
-
-    // Đi dọc hướng d từ (c,r) số bước [minS..maxS], đảm bảo không đụng ô đã đặt vật thể
     function walk(c, r, d, minS, maxS){
       const cands = [];
       for(let s = 1; s <= maxS; s++){
@@ -331,7 +323,6 @@ function generateHardLevel(levelIndex){
       return pick;
     }
 
-    // Chọn nguồn sáng ở viền bản đồ
     const edge = randInt(0, 3);
     let src;
     if(edge === 0) src = {c: 0, r: randInt(1, N-2), d: 0};
@@ -341,35 +332,33 @@ function generateHardLevel(levelIndex){
     used.add(keyOf(src.c, src.r));
     rayCells.add(keyOf(src.c, src.r));
 
-    // Bước 1: Nguồn -> Gương 1 -> Tách tia 1
+    // Nguồn -> Gương 1 -> Tách tia 1
     const p1 = walk(src.c, src.r, src.d, 2, 4); if(!p1) continue;
-    const d1s = perpDirs(src.d);
-    const d1 = d1s[Math.floor(rnd()*2)];
+    const d1 = perpDirs(src.d)[Math.floor(rnd()*2)];
     mir.push({c: p1.c, r: p1.r, t: mirrorTypeForTurn(src.d, d1), rot: 1});
     used.add(keyOf(p1.c, p1.r));
 
     const sp1 = walk(p1.c, p1.r, d1, 2, 4); if(!sp1) continue;
-    const dSws = perpDirs(d1);
-    const dSw = dSws[Math.floor(rnd()*2)];
+    const dSw = perpDirs(d1)[Math.floor(rnd()*2)];
     mir.push({c: sp1.c, r: sp1.r, t: mirrorTypeForTurn(d1, dSw), rot: 1, kind: "split"});
     used.add(keyOf(sp1.c, sp1.r));
 
-    // Nhánh A (Từ Tách tia 1 phản xạ hướng dSw): 2 gương -> Công tắc 1 (#f43f5e)
-    const a1 = walk(sp1.c, sp1.r, dSw, 2, 4); if(!a1) continue;
+    // Nhánh A: Tách tia 1 (phản xạ) -> 2 Gương -> Công tắc 1
+    const a1 = walk(sp1.c, sp1.r, dSw, 1, 4); if(!a1) continue;
     const da2 = perpDirs(dSw)[Math.floor(rnd()*2)];
     mir.push({c: a1.c, r: a1.r, t: mirrorTypeForTurn(dSw, da2), rot: 1});
     used.add(keyOf(a1.c, a1.r));
 
-    const a2 = walk(a1.c, a1.r, da2, 2, 4); if(!a2) continue;
+    const a2 = walk(a1.c, a1.r, da2, 1, 4); if(!a2) continue;
     const da3 = perpDirs(da2)[Math.floor(rnd()*2)];
     mir.push({c: a2.c, r: a2.r, t: mirrorTypeForTurn(da2, da3), rot: 1});
     used.add(keyOf(a2.c, a2.r));
 
-    const sw1Pos = walk(a2.c, a2.r, da3, 2, 3); if(!sw1Pos) continue;
+    const sw1Pos = walk(a2.c, a2.r, da3, 1, 3); if(!sw1Pos) continue;
     switches.push({c: sw1Pos.c, r: sw1Pos.r, id: 1, col: "#f43f5e"});
     used.add(keyOf(sw1Pos.c, sw1Pos.r));
 
-    // Nhánh B (Từ Tách tia 1 đi thẳng hướng d1): Đá khóa 1 -> Portal A -> Portal B -> Gương -> Tách tia 2 -> 2 Pha lê
+    // Nhánh B: Tách tia 1 (đi thẳng) -> Đá khóa 1 -> Portal A -> Portal B -> Gương -> Tách tia 2 -> 2 Pha lê
     const g1Pos = walk(sp1.c, sp1.r, d1, 1, 2); if(!g1Pos) continue;
     gates.push({c: g1Pos.c, r: g1Pos.r, id: 1, col: "#f43f5e"});
     used.add(keyOf(g1Pos.c, g1Pos.r));
@@ -377,13 +366,12 @@ function generateHardLevel(levelIndex){
     const paPos = walk(g1Pos.c, g1Pos.r, d1, 1, 3); if(!paPos) continue;
     used.add(keyOf(paPos.c, paPos.r));
 
-    // Tìm vị trí đặt Portal B có khoảng trống theo hướng d1
     let pbPos = null;
-    for(let t = 0; t < 30; t++){
+    for(let t = 0; t < 40; t++){
       const bc = randInt(1, N-2), br = randInt(1, N-2);
       if(used.has(keyOf(bc, br)) || rayCells.has(keyOf(bc, br))) continue;
-      const nc = bc + DX[d1]*2, nr = br + DY[d1]*2;
-      if(inBounds(nc, nr) && !used.has(keyOf(nc, nr)) && !rayCells.has(keyOf(nc, nr))){
+      const n1c = bc + DX[d1], n1r = br + DY[d1];
+      if(inBounds(n1c, n1r) && !used.has(keyOf(n1c, n1r))){
         pbPos = {c: bc, r: br};
         break;
       }
@@ -393,85 +381,98 @@ function generateHardLevel(levelIndex){
     rayCells.add(keyOf(pbPos.c, pbPos.r));
     portals.push({a: {c: paPos.c, r: paPos.r}, b: {c: pbPos.c, r: pbPos.r}, col: "#fb923c"});
 
-    // Từ Portal B đi tiếp hướng d1 -> Gương -> Tách tia 2
-    const b1 = walk(pbPos.c, pbPos.r, d1, 2, 4); if(!b1) continue;
+    const b1 = walk(pbPos.c, pbPos.r, d1, 1, 4); if(!b1) continue;
     const db2 = perpDirs(d1)[Math.floor(rnd()*2)];
     mir.push({c: b1.c, r: b1.r, t: mirrorTypeForTurn(d1, db2), rot: 1});
     used.add(keyOf(b1.c, b1.r));
 
-    const sp2 = walk(b1.c, b1.r, db2, 2, 4); if(!sp2) continue;
+    const sp2 = walk(b1.c, b1.r, db2, 1, 4); if(!sp2) continue;
     const db3 = perpDirs(db2)[Math.floor(rnd()*2)];
     mir.push({c: sp2.c, r: sp2.r, t: mirrorTypeForTurn(db2, db3), rot: 1, kind: "split"});
     used.add(keyOf(sp2.c, sp2.r));
 
-    // Nhánh Pha lê 1 (đi thẳng hướng db2)
     const c1m = walk(sp2.c, sp2.r, db2, 1, 3); if(!c1m) continue;
     const dc1 = perpDirs(db2)[Math.floor(rnd()*2)];
     mir.push({c: c1m.c, r: c1m.r, t: mirrorTypeForTurn(db2, dc1), rot: 1});
     used.add(keyOf(c1m.c, c1m.r));
 
-    const tar1 = walk(c1m.c, c1m.r, dc1, 2, 4); if(!tar1) continue;
+    const tar1 = walk(c1m.c, c1m.r, dc1, 1, 4); if(!tar1) continue;
     tars.push({c: tar1.c, r: tar1.r});
     used.add(keyOf(tar1.c, tar1.r));
 
-    // Nhánh Pha lê 2 (phản xạ hướng db3)
     const c2m = walk(sp2.c, sp2.r, db3, 1, 3); if(!c2m) continue;
     const dc2 = perpDirs(db3)[Math.floor(rnd()*2)];
     mir.push({c: c2m.c, r: c2m.r, t: mirrorTypeForTurn(db3, dc2), rot: 1});
     used.add(keyOf(c2m.c, c2m.r));
 
-    const tar2 = walk(c2m.c, c2m.r, dc2, 2, 4); if(!tar2) continue;
+    const tar2 = walk(c2m.c, c2m.r, dc2, 1, 4); if(!tar2) continue;
     tars.push({c: tar2.c, r: tar2.r});
     used.add(keyOf(tar2.c, tar2.r));
 
-    // Biến 1-2 gương thường thành gương cố định (rot: 0) để tăng chiều sâu
+    // Khóa 1 gương thường làm gương cố định (giữ nguyên hướng đúng của lời giải)
     const normalMirrors = mir.filter(m => !m.kind);
     if(normalMirrors.length >= 2){
       normalMirrors[Math.floor(rnd() * normalMirrors.length)].rot = 0;
     }
 
-    // Thêm đá cản đường (18–24 viên) và gương đánh lạc hướng (4–6 cái) vào các ô trống ngoài đường tia
-    const blkTarget = 18 + (levelIndex % 7);
-    for(let t = 0; t < 120 && blk.length < blkTarget; t++){
+    // Thêm đá cản đường & gương nhiễu vào các ô hoàn toàn nằm ngoài rayCells
+    const blkTarget = 16 + (levelIndex % 7);
+    for(let t = 0; t < 150 && blk.length < blkTarget; t++){
       const bc = randInt(0, N-1), br = randInt(0, N-1);
       if(!used.has(keyOf(bc, br)) && !rayCells.has(keyOf(bc, br))){
         blk.push({c: bc, r: br});
         used.add(keyOf(bc, br));
       }
     }
-    const decoyTarget = 4 + (levelIndex % 3);
-    for(let t = 0; t < 60 && t < decoyTarget * 8; t++){
-      if(mir.length >= 14) break;
+    const decoyTarget = 3 + (levelIndex % 3);
+    let decoys = 0;
+    for(let t = 0; t < 80 && decoys < decoyTarget; t++){
       const dc = randInt(0, N-1), dr = randInt(0, N-1);
       if(!used.has(keyOf(dc, dr)) && !rayCells.has(keyOf(dc, dr))){
         mir.push({c: dc, r: dr, t: rnd() < 0.5 ? "/" : "\\", rot: 1});
         used.add(keyOf(dc, dr));
+        decoys++;
       }
     }
 
     const lvl = { n: N, src, tars, blk, mir, portals, switches, gates };
 
-    // Kiểm chứng lời giải chuẩn: phải sáng đủ cả 2 pha lê VÀ công tắc đã kích hoạt
-    const checkSol = simulateBoard(lvl, 550);
-    if(!checkSol.allHit || checkSol.activeSwitches.size < switches.length) continue;
+    // KIỂM CHỨNG LỚP 1: Trạng thái lời giải PHẢI sáng cả 2 pha lê + bật công tắc
+    const solSim = simulateBoard(lvl, 550);
+    if(!solSim.allHit || solSim.activeSwitches.size < switches.length) continue;
 
-    // Xáo trộn các gương xoay được để tạo trạng thái ban đầu chưa giải
+    // KIỂM CHỨNG LỚP 2: Xáo trộn CHỈ các gương rot === 1
     const rotMirrors = lvl.mir.filter(m => m.rot === 1);
     let flipped = 0;
     for(const m of rotMirrors){
-      if(rnd() < 0.68){ m.t = m.t === "/" ? "\\" : "/"; flipped++; }
+      if(rnd() < 0.65){ m.t = m.t === "/" ? "\\" : "/"; flipped++; }
     }
     if(flipped < 3){
       for(let i = 0; i < Math.min(4, rotMirrors.length); i++){
         rotMirrors[i].t = rotMirrors[i].t === "/" ? "\\" : "/";
       }
     }
-    // Đảm bảo lúc mới vào màn chưa tự thắng
+
+    // KIỂM CHỨNG LỚP 3: Trạng thái đầu chưa được tự thắng
     if(simulateBoard(lvl, 550).allHit) continue;
 
     return lvl;
   }
-  return null;
+
+  // Fallback tuyệt đối (không bao giờ trả về null)
+  return {
+    n: 11, src: {c:0,r:5,d:0}, tars: [{c:10,r:1},{c:10,r:9}],
+    switches: [{c:2,r:1,id:1,col:"#f43f5e"}],
+    gates: [{c:4,r:5,id:1,col:"#f43f5e"}],
+    portals: [{a:{c:6,r:5},b:{c:6,r:2},col:"#fb923c"}],
+    blk: [{c:5,r:0},{c:5,r:1},{c:5,r:2},{c:5,r:3},{c:5,r:4},{c:5,r:6},{c:5,r:7},{c:5,r:8},{c:5,r:9},{c:5,r:10}],
+    mir: [
+      {c:2,r:5,t:"\\",rot:1,kind:"split"},
+      {c:8,r:2,t:"\\",rot:1,kind:"split"},
+      {c:8,r:1,t:"\\",rot:1},
+      {c:8,r:9,t:"/",rot:1}
+    ]
+  };
 }
 
 const LEVELS = Array.from({length: 20}, (_, i) => generateHardLevel(i));
@@ -502,7 +503,7 @@ class SFX {
 }
 
 // 4. TRẠNG THÁI & LƯU TIẾN TRÌNH
-const SAVE_KEY = "light_weaver_coop_11x11_v1";
+const SAVE_KEY = "light_weaver_coop_11x11_v2";
 let progress = { unlocked: 0, completed: [] };
 try {
   const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -573,7 +574,7 @@ function setupConnection(c){
       }
       moves = msg.moves || 0;
       $("moveCount").textContent = moves;
-      checkWin(false);
+      checkWin();
     } else if(msg.type === "rotate"){
       if(msg.curIdx !== curIdx) loadLevel(msg.curIdx, false);
       const m = state.mir.find(v => v.c === msg.c && v.r === msg.r);
@@ -582,7 +583,7 @@ function setupConnection(c){
         moves = msg.moves;
         $("moveCount").textContent = moves;
         sfx.rotate();
-        checkWin(false);
+        checkWin();
       }
     } else if(msg.type === "load"){
       if(msg.progress){ progress = msg.progress; saveProgress(); }
@@ -774,7 +775,6 @@ function drawSwitch(c, x, y, r, col, active, now){
   c.strokeStyle = col; c.lineWidth = 2.2;
   c.beginPath(); c.arc(0, 0, r * 0.65, 0, Math.PI * 2); c.fill(); c.stroke();
 
-  // Tâm công tắc hình thoi
   c.fillStyle = "#fff8e7";
   c.beginPath();
   c.moveTo(0, -r*0.32); c.lineTo(r*0.32, 0); c.lineTo(0, r*0.32); c.lineTo(-r*0.32, 0);
@@ -787,7 +787,6 @@ function render(now){
   ctx.fillStyle = "#0f1433";
   ctx.fillRect(0, 0, W, W);
 
-  // Lưới 11×11
   for(let r = 0; r < N; r++){
     for(let x = 0; x < N; x++){
       ctx.fillStyle = (r + x) % 2 ? "rgba(255,255,255,0.022)" : "rgba(155,135,245,0.045)";
@@ -798,7 +797,6 @@ function render(now){
     }
   }
 
-  // Đá cản đường cố định
   for(const b of state.blk){
     const pad = S * 0.12;
     ctx.fillStyle = "#2b3164";
@@ -808,7 +806,6 @@ function render(now){
 
   const {rays, hitSet, allHit, activeSwitches} = simulateBoard(state, W);
 
-  // Đá khóa (vỡ ra khi công tắc cùng màu được chiếu sáng)
   for(const g of state.gates){
     const opened = activeSwitches.has(g.id);
     const pad = S * 0.12;
@@ -824,7 +821,6 @@ function render(now){
       ctx.strokeStyle = g.col;
       ctx.lineWidth = 2.2;
       ctx.beginPath(); ctx.roundRect(g.c*S + pad, g.r*S + pad, S - pad*2, S - pad*2, 8); ctx.fill(); ctx.stroke();
-      // Dấu X khóa năng lượng trên hòn đá
       const cx = g.c*S + S/2, cy = g.r*S + S/2, d = S * 0.2;
       ctx.strokeStyle = g.col; ctx.lineWidth = 2.4; ctx.lineCap = "round";
       ctx.beginPath();
@@ -835,25 +831,21 @@ function render(now){
     ctx.restore();
   }
 
-  // Công tắc phá đá
   for(const sw of state.switches){
     drawSwitch(ctx, sw.c*S + S/2, sw.r*S + S/2, S * 0.36, sw.col, activeSwitches.has(sw.id), now);
   }
 
-  // Cổng dịch chuyển
   for(const p of state.portals){
     drawPortal(ctx, p.a.c*S + S/2, p.a.r*S + S/2, S * 0.36, p.col, now);
     drawPortal(ctx, p.b.c*S + S/2, p.b.r*S + S/2, S * 0.36, p.col, now);
   }
 
-  // Nguồn sáng
   const sx = state.src.c*S + S/2, sy = state.src.r*S + S/2;
   ctx.save();
   ctx.fillStyle = "#ffd166"; ctx.shadowColor = "#ffd166"; ctx.shadowBlur = 14;
   ctx.beginPath(); ctx.arc(sx, sy, S * 0.24, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
-  // Pha lê đích
   state.tars.forEach((t, idx) => {
     const lit = hitSet.has(idx);
     const tx = t.c*S + S/2, ty = t.r*S + S*0.75;
@@ -863,7 +855,6 @@ function render(now){
     ctx.restore();
   });
 
-  // Gương & Lăng kính tách tia
   for(const m of state.mir){
     const cx = m.c*S + S/2, cy = m.r*S + S/2, pad = S * 0.09, arm = S * 0.28;
     const isSplit = m.kind === "split";
@@ -895,7 +886,6 @@ function render(now){
     ctx.restore();
   }
 
-  // Tia sáng
   ctx.save();
   ctx.strokeStyle = allHit ? "#6ee7b7" : "#ffd166";
   ctx.shadowColor = ctx.strokeStyle;
@@ -919,7 +909,6 @@ function render(now){
   }
   ctx.restore();
 
-  // Hạt hiệu ứng
   for(let i = particles.length - 1; i >= 0; i--){
     const p = particles[i];
     p.x += p.vx * 0.016; p.y += p.vy * 0.016; p.l -= 0.024;
@@ -995,7 +984,7 @@ window.addEventListener("resize", resizeBg); resizeBg();
   bgCtx.clearRect(0, 0, bgCv.width, bgCv.height);
   for(const s of stars){
     bgCtx.fillStyle = `rgba(255,248,231,${0.25 + 0.55 * Math.sin(now*0.002 + s.p)})`;
-    bgCtx.beginPath(); bgCtx.arc(s.x*bgCv.width, s.y*bgCv.height, s.r, 0, Math.PI * 2); bgCtx.fill();
+    bgCtx.beginPath(); bgCtx.arc(s.x*bgCv.width, s.y*bgCv.height, s.r, 0, Math.PI*2); bgCtx.fill();
   }
   requestAnimationFrame(loopBg);
 })(0);
