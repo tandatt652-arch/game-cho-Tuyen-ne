@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<title>DẪN ÁNH SÁNG — 13×13 Co-op</title>
+<title>DẪN ÁNH SÁNG — Co-op</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 :root{
@@ -38,6 +38,7 @@ html,body{
   padding:5px 11px;font-size:12px;font-weight:700;color:var(--cream);
   display:inline-flex;align-items:center;gap:6px;backdrop-filter:blur(8px);
 }
+.pill.danger{border-color:var(--err);color:var(--err)}
 .pill-btn{cursor:pointer;transition:transform .14s,border-color .14s,background .14s}
 .pill-btn:hover{transform:translateY(-1px);border-color:var(--cyan);background:rgba(38,46,98,.95)}
 .pill-btn:active{transform:scale(.95)}
@@ -136,8 +137,8 @@ html,body{
   <div class="level-bar">
     <h2 id="lvlTitle">Màn 1 / 20</h2>
     <div class="pill-row">
-      <div class="pill">Lượt xoay: <span id="moveCount" style="color:var(--gold)">0</span></div>
-      <div class="pill" id="gridBadge">13×13 • 2 Nguồn • 4 Pha lê</div>
+      <div class="pill" id="movePill">Lượt xoay: <span id="moveCount" style="color:var(--gold)">0 / 2</span></div>
+      <div class="pill" id="gridBadge">7×7 • 1 Nguồn • 1 Pha lê</div>
     </div>
   </div>
 
@@ -154,20 +155,20 @@ html,body{
   </div>
 
   <div class="legend">
-    <span><i class="dot" style="background:#ffd166"></i>2 Nguồn</span>
+    <span><i class="dot" style="background:#ffd166"></i>Nguồn</span>
     <span><i class="dot" style="background:#7ee8fa"></i>Gương xoay</span>
     <span><i class="dot" style="background:#ffb7c5"></i>Cố định</span>
-    <span><i class="dot" style="background:#d8b4fe"></i>3 Tách tia</span>
-    <span><i class="dot" style="background:#fb923c"></i>2 Portal</span>
-    <span><i class="dot" style="background:#f43f5e"></i>3 Nút chặn</span>
-    <span><i class="dot" style="background:#6ee7b7"></i>4 Pha lê</span>
+    <span><i class="dot" style="background:#d8b4fe"></i>Tách tia</span>
+    <span><i class="dot" style="background:#fb923c"></i>Portal</span>
+    <span><i class="dot" style="background:#f43f5e"></i>Nút chặn</span>
+    <span><i class="dot" style="background:#6ee7b7"></i>Pha lê</span>
   </div>
 </div>
 
 <!-- Modal Chọn Màn -->
 <div class="overlay" id="levelModal">
   <div class="modal">
-    <h3>Chọn Màn Chơi (13×13)</h3>
+    <h3>Chọn Màn Chơi</h3>
     <div class="level-grid" id="levelGrid"></div>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       <button class="btn ghost" id="btnResetProgress">Chơi lại từ Màn 1</button>
@@ -179,7 +180,7 @@ html,body{
 <!-- Modal Chiến Thắng Toàn Bộ -->
 <div class="overlay" id="winModal">
   <div class="modal">
-    <h3>✦ HOÀN THÀNH 20/20 MÀN 13×13 ✦</h3>
+    <h3>✦ HOÀN THÀNH 20/20 MÀN ✦</h3>
     <p>Toàn bộ các viên pha lê đã được thắp sáng rực rỡ!</p>
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       <button class="btn cyan" id="btnWinLevels">Chọn màn chơi lại</button>
@@ -190,7 +191,6 @@ html,body{
 
 <script>
 // 1. TIỆN ÍCH & MÔ PHỎNG TIA SÁNG
-// 13×13 | 2 Nguồn | 4 Pha lê | 2 Cặp Portal | 3 Tách tia | 3 Công tắc phá đá (xuyên qua)
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 if(!CanvasRenderingContext2D.prototype.roundRect){
@@ -233,22 +233,17 @@ function simulateBoard(lvl, canvasSize = 650){
         }
         pts.push({x: x*S + S/2, y: y*S + S/2});
 
-        // Trúng pha lê đích
         const tIdx = lvl.tars.findIndex(t => t.c === x && t.r === y);
         if(tIdx !== -1){ hitSet.add(tIdx); break; }
 
-        // Đi qua công tắc (kích hoạt mở đá khóa cùng màu và tia đi thẳng tiếp)
         const sw = lvl.switches.find(s => s.c === x && s.r === y);
         if(sw){ newSwitches.add(sw.id); }
 
-        // Trúng đá cản đường thông thường
         if(lvl.blk.some(b => b.c === x && b.r === y)) break;
 
-        // Trúng đá khóa (cản đường nếu công tắc tương ứng chưa bật)
         const gate = lvl.gates.find(g => g.c === x && g.r === y);
         if(gate && !activeSwitches.has(gate.id)) break;
 
-        // Trúng cổng dịch chuyển
         let teleported = false;
         for(const p of lvl.portals){
           let dest = null;
@@ -266,7 +261,6 @@ function simulateBoard(lvl, canvasSize = 650){
         }
         if(teleported) break;
 
-        // Trúng gương / lăng kính tách tia
         const m = lvl.mir.find(v => v.c === x && v.r === y);
         if(m){
           const refl = m.t === "/" ? REFL_SLASH[d] : REFL_BACK[d];
@@ -295,7 +289,10 @@ function simulateBoard(lvl, canvasSize = 650){
   return {rays, hitSet, allHit, activeSwitches};
 }
 
-// 2. BỘ TẠO 20 MÀN 13×13 (2 NGUỒN, 4 PHA LÊ, 2 PORTAL, 3 TÁCH TIA, 3 NÚT CHẶN)
+// 2. BỘ TẠO 20 MÀN:
+// Màn 1–6: Tăng dần độ khó (7×7 -> 12×12)
+// Màn 7–14: 8 Màn đặc biệt 13×13 độ khó cao
+// Màn 15–20: 13×13 Tổng hợp độ khó tối đa
 function mulberry32(seed){
   return function(){
     let t = seed += 0x6D2B79F5;
@@ -305,17 +302,48 @@ function mulberry32(seed){
   };
 }
 
-function generateLevel13Ultra(levelIndex){
-  const N = 13;
+function finalizeLevel(lvl, rnd, flipTarget, expTars, expSwitches){
+  const solSim = simulateBoard(lvl, 650);
+  if(!solSim.allHit || solSim.hitSet.size !== expTars || solSim.activeSwitches.size !== expSwitches) return null;
+
+  // Lọc chính xác những gương mà nếu xoay sai sẽ chắc chắn không thắng
+  const reqRot = lvl.mir.filter(m => {
+    if(!m.req || m.rot !== 1) return false;
+    const orig = m.t;
+    m.t = orig === "/" ? "\\" : "/";
+    const broken = !simulateBoard(lvl, 650).allHit;
+    m.t = orig;
+    return broken;
+  });
+
+  if(reqRot.length < flipTarget) return null;
+
+  for(let i = reqRot.length - 1; i > 0; i--){
+    const j = Math.floor(rnd() * (i + 1));
+    [reqRot[i], reqRot[j]] = [reqRot[j], reqRot[i]];
+  }
+  for(let i = 0; i < flipTarget; i++){
+    reqRot[i].t = reqRot[i].t === "/" ? "\\" : "/";
+  }
+  lvl.maxMoves = flipTarget;
+
+  if(simulateBoard(lvl, 650).allHit) return null;
+  return lvl;
+}
+
+function generateLevel(levelIndex){
   const keyOf = (c, r) => `${c},${r}`;
-  const inBounds = (c, r) => c >= 0 && c < N && r >= 0 && r < N;
   const perpDirs = (d, rnd) => {
     const arr = d % 2 === 0 ? [1, 3] : [0, 2];
     return rnd() < 0.5 ? arr : [arr[1], arr[0]];
   };
 
-  for(let attempt = 0; attempt < 8000; attempt++){
-    const rnd = mulberry32((levelIndex + 1) * 163841 + attempt * 419);
+  const gridSizes = [7, 8, 9, 10, 11, 12];
+  const N = levelIndex < 6 ? gridSizes[levelIndex] : 13;
+  const inBounds = (c, r) => c >= 0 && c < N && r >= 0 && r < N;
+
+  for(let attempt = 0; attempt < 9000; attempt++){
+    const rnd = mulberry32((levelIndex + 1) * 196613 + attempt * 431);
     const randInt = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 
     const used = new Set();
@@ -361,203 +389,625 @@ function generateLevel13Ultra(levelIndex){
       return null;
     }
 
-    // === CÂY 1 (NGUỒN 1): 2 Tách tia + 1 Portal + 2 Công tắc/Đá khóa + 3 Pha lê ===
+    function addNoise(blkTarget, decoyTarget, decoyKind = null){
+      for(let t = 0; t < 180 && blk.length < blkTarget; t++){
+        const bc = randInt(0, N-1), br = randInt(0, N-1);
+        if(!used.has(keyOf(bc, br)) && !rayCells.has(keyOf(bc, br))){
+          blk.push({c: bc, r: br});
+          used.add(keyOf(bc, br));
+        }
+      }
+      let decoys = 0;
+      for(let t = 0; t < 100 && decoys < decoyTarget; t++){
+        const dc = randInt(0, N-1), dr = randInt(0, N-1);
+        if(!used.has(keyOf(dc, dr)) && !rayCells.has(keyOf(dc, dr))){
+          const mObj = {c: dc, r: dr, t: rnd() < 0.5 ? "/" : "\\", rot: 1, req: false};
+          if(decoyKind) mObj.kind = decoyKind;
+          mir.push(mObj);
+          used.add(keyOf(dc, dr));
+          decoys++;
+        }
+      }
+    }
+
+    function addMirror(pos, dIn, dOut, kind = null, rot = 1){
+      const obj = {c: pos.c, r: pos.r, t: mirrorTypeForTurn(dIn, dOut), rot, req: rot === 1};
+      if(kind) obj.kind = kind;
+      mir.push(obj);
+      used.add(keyOf(pos.c, pos.r));
+    }
+
+    // ==================== MÀN 1–6: TĂNG DẦN ĐỘ KHÓ ====================
+    if(levelIndex === 0){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const m1 = walk(s1.c, s1.r, s1.d, 2, 4); if(!m1) continue;
+      const d1 = perpDirs(s1.d, rnd)[0]; addMirror(m1, s1.d, d1);
+      const m2 = walk(m1.c, m1.r, d1, 2, 4); if(!m2) continue;
+      const d2 = perpDirs(d1, rnd)[0]; addMirror(m2, d1, d2);
+      const m3 = walk(m2.c, m2.r, d2, 2, 3); if(!m3) continue;
+      const d3 = perpDirs(d2, rnd)[0]; addMirror(m3, d2, d3);
+      const t1 = walk(m3.c, m3.r, d3, 2, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+      addNoise(5, 1);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 2, 1, 0);
+      if(res) return res;
+      continue;
+    }
+
+    if(levelIndex === 1){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const sp1 = walk(s1.c, s1.r, s1.d, 2, 4); if(!sp1) continue;
+      const d1a = perpDirs(s1.d, rnd)[0]; addMirror(sp1, s1.d, d1a, "split");
+      const m1a = walk(sp1.c, sp1.r, d1a, 2, 3); if(!m1a) continue;
+      const d1a2 = perpDirs(d1a, rnd)[0]; addMirror(m1a, d1a, d1a2);
+      const t1 = walk(m1a.c, m1a.r, d1a2, 2, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+      const m1b = walk(sp1.c, sp1.r, s1.d, 2, 3); if(!m1b) continue;
+      const d1b2 = perpDirs(s1.d, rnd)[0]; addMirror(m1b, s1.d, d1b2);
+      const m1c = walk(m1b.c, m1b.r, d1b2, 1, 3); if(!m1c) continue;
+      const d1c2 = perpDirs(d1b2, rnd)[0]; addMirror(m1c, d1b2, d1c2, null, 0);
+      const t2 = walk(m1c.c, m1c.r, d1c2, 2, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+      addNoise(8, 2);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 3, 2, 0);
+      if(res) return res;
+      continue;
+    }
+
+    if(levelIndex === 2){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const m0 = walk(s1.c, s1.r, s1.d, 2, 3); if(!m0) continue;
+      const d0 = perpDirs(s1.d, rnd)[0]; addMirror(m0, s1.d, d0);
+      const sp1 = walk(m0.c, m0.r, d0, 1, 3); if(!sp1) continue;
+      const d1a = perpDirs(d0, rnd)[0]; addMirror(sp1, d0, d1a, "split");
+      const sw1 = walk(sp1.c, sp1.r, d1a, 1, 2); if(!sw1) continue;
+      switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(sw1.c, sw1.r));
+      const m1a = walk(sw1.c, sw1.r, d1a, 1, 3); if(!m1a) continue;
+      const d1a2 = perpDirs(d1a, rnd)[0]; addMirror(m1a, d1a, d1a2);
+      const t1 = walk(m1a.c, m1a.r, d1a2, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+      const g1 = walk(sp1.c, sp1.r, d0, 1, 2); if(!g1) continue;
+      gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(g1.c, g1.r));
+      const m1b = walk(g1.c, g1.r, d0, 1, 2); if(!m1b) continue;
+      const d1b2 = perpDirs(d0, rnd)[0]; addMirror(m1b, d0, d1b2);
+      const t2 = walk(m1b.c, m1b.r, d1b2, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+      addNoise(10, 2);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 4, 2, 1);
+      if(res) return res;
+      continue;
+    }
+
+    if(levelIndex === 3){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const m0 = walk(s1.c, s1.r, s1.d, 1, 3); if(!m0) continue;
+      const d0 = perpDirs(s1.d, rnd)[0]; addMirror(m0, s1.d, d0);
+      const sp1 = walk(m0.c, m0.r, d0, 1, 3); if(!sp1) continue;
+      const d1a = perpDirs(d0, rnd)[0]; addMirror(sp1, d0, d1a, "split");
+      const sw1 = walk(sp1.c, sp1.r, d1a, 1, 2); if(!sw1) continue;
+      switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(sw1.c, sw1.r));
+      const m1a = walk(sw1.c, sw1.r, d1a, 1, 3); if(!m1a) continue;
+      const d1a2 = perpDirs(d1a, rnd)[0]; addMirror(m1a, d1a, d1a2);
+      const t1 = walk(m1a.c, m1a.r, d1a2, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+      const g1 = walk(sp1.c, sp1.r, d0, 1, 2); if(!g1) continue;
+      gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(g1.c, g1.r));
+      const pa = walk(g1.c, g1.r, d0, 1, 2); if(!pa) continue; used.add(keyOf(pa.c, pa.r));
+      const pb = findPortalExit(d0); if(!pb) continue; used.add(keyOf(pb.c, pb.r)); rayCells.add(keyOf(pb.c, pb.r));
+      portals.push({a: {c: pa.c, r: pa.r}, b: {c: pb.c, r: pb.r}, col: PT_COLORS[0]});
+      const m1b = walk(pb.c, pb.r, d0, 1, 3); if(!m1b) continue;
+      const d1b2 = perpDirs(d0, rnd)[0]; addMirror(m1b, d0, d1b2);
+      const t2 = walk(m1b.c, m1b.r, d1b2, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+      addNoise(12, 3);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 4, 2, 1);
+      if(res) return res;
+      continue;
+    }
+
+    if(levelIndex === 4){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const sp1 = walk(s1.c, s1.r, s1.d, 2, 3); if(!sp1) continue;
+      const d1a = perpDirs(s1.d, rnd)[0]; addMirror(sp1, s1.d, d1a, "split");
+      const sw1 = walk(sp1.c, sp1.r, d1a, 1, 2); if(!sw1) continue;
+      switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(sw1.c, sw1.r));
+      const m1a = walk(sw1.c, sw1.r, d1a, 1, 3); if(!m1a) continue;
+      const d1a2 = perpDirs(d1a, rnd)[0]; addMirror(m1a, d1a, d1a2);
+      const t1 = walk(m1a.c, m1a.r, d1a2, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+      const g1 = walk(sp1.c, sp1.r, s1.d, 1, 2); if(!g1) continue;
+      gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(g1.c, g1.r));
+      const pa = walk(g1.c, g1.r, s1.d, 1, 2); if(!pa) continue; used.add(keyOf(pa.c, pa.r));
+      const pb = findPortalExit(s1.d); if(!pb) continue; used.add(keyOf(pb.c, pb.r)); rayCells.add(keyOf(pb.c, pb.r));
+      portals.push({a: {c: pa.c, r: pa.r}, b: {c: pb.c, r: pb.r}, col: PT_COLORS[0]});
+      const m1b = walk(pb.c, pb.r, s1.d, 1, 3); if(!m1b) continue;
+      const d1b2 = perpDirs(s1.d, rnd)[0]; addMirror(m1b, s1.d, d1b2);
+      const t2 = walk(m1b.c, m1b.r, d1b2, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const sp2 = walk(s2.c, s2.r, s2.d, 1, 3); if(!sp2) continue;
+      const d2a = perpDirs(s2.d, rnd)[0]; addMirror(sp2, s2.d, d2a, "split");
+      const sw2 = walk(sp2.c, sp2.r, d2a, 1, 3); if(!sw2) continue;
+      switches.push({c: sw2.c, r: sw2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(sw2.c, sw2.r));
+      const g2 = walk(sp2.c, sp2.r, s2.d, 1, 2); if(!g2) continue;
+      gates.push({c: g2.c, r: g2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(g2.c, g2.r));
+      const m2b = walk(g2.c, g2.r, s2.d, 1, 3); if(!m2b) continue;
+      const d2b = perpDirs(s2.d, rnd)[0]; addMirror(m2b, s2.d, d2b);
+      const t3 = walk(m2b.c, m2b.r, d2b, 1, 3); if(!t3) continue;
+      tars.push({c: t3.c, r: t3.r}); used.add(keyOf(t3.c, t3.r));
+      addNoise(14, 3);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 5, 3, 2);
+      if(res) return res;
+      continue;
+    }
+
+    if(levelIndex === 5){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const sp1 = walk(s1.c, s1.r, s1.d, 2, 3); if(!sp1) continue;
+      const d1a = perpDirs(s1.d, rnd)[0]; addMirror(sp1, s1.d, d1a, "split");
+      const sw1 = walk(sp1.c, sp1.r, d1a, 1, 2); if(!sw1) continue;
+      switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(sw1.c, sw1.r));
+      const m1a = walk(sw1.c, sw1.r, d1a, 1, 3); if(!m1a) continue;
+      const d1a2 = perpDirs(d1a, rnd)[0]; addMirror(m1a, d1a, d1a2);
+      const t1 = walk(m1a.c, m1a.r, d1a2, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+      const g1 = walk(sp1.c, sp1.r, s1.d, 1, 2); if(!g1) continue;
+      gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(g1.c, g1.r));
+      const p1a = walk(g1.c, g1.r, s1.d, 1, 2); if(!p1a) continue; used.add(keyOf(p1a.c, p1a.r));
+      const p1b = findPortalExit(s1.d); if(!p1b) continue; used.add(keyOf(p1b.c, p1b.r)); rayCells.add(keyOf(p1b.c, p1b.r));
+      portals.push({a: {c: p1a.c, r: p1a.r}, b: {c: p1b.c, r: p1b.r}, col: PT_COLORS[0]});
+      const m1b = walk(p1b.c, p1b.r, s1.d, 1, 3); if(!m1b) continue;
+      const d1b2 = perpDirs(s1.d, rnd)[0]; addMirror(m1b, s1.d, d1b2);
+      const t2 = walk(m1b.c, m1b.r, d1b2, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const sp2 = walk(s2.c, s2.r, s2.d, 1, 3); if(!sp2) continue;
+      const d2a = perpDirs(s2.d, rnd)[0]; addMirror(sp2, s2.d, d2a, "split");
+      const sw2 = walk(sp2.c, sp2.r, d2a, 1, 2); if(!sw2) continue;
+      switches.push({c: sw2.c, r: sw2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(sw2.c, sw2.r));
+      const t3 = walk(sw2.c, sw2.r, d2a, 1, 3); if(!t3) continue;
+      tars.push({c: t3.c, r: t3.r}); used.add(keyOf(t3.c, t3.r));
+      const g2 = walk(sp2.c, sp2.r, s2.d, 1, 2); if(!g2) continue;
+      gates.push({c: g2.c, r: g2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(g2.c, g2.r));
+      const p2a = walk(g2.c, g2.r, s2.d, 1, 2); if(!p2a) continue; used.add(keyOf(p2a.c, p2a.r));
+      const p2b = findPortalExit(s2.d); if(!p2b) continue; used.add(keyOf(p2b.c, p2b.r)); rayCells.add(keyOf(p2b.c, p2b.r));
+      portals.push({a: {c: p2a.c, r: p2a.r}, b: {c: p2b.c, r: p2b.r}, col: PT_COLORS[1]});
+      const m2b = walk(p2b.c, p2b.r, s2.d, 1, 3); if(!m2b) continue;
+      const d2b = perpDirs(s2.d, rnd)[0]; addMirror(m2b, s2.d, d2b);
+      const t4 = walk(m2b.c, m2b.r, d2b, 1, 3); if(!t4) continue;
+      tars.push({c: t4.c, r: t4.r}); used.add(keyOf(t4.c, t4.r));
+      addNoise(16, 4);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 5, 4, 2);
+      if(res) return res;
+      continue;
+    }
+
+    // ==================== MÀN 7–14: 8 MÀN ĐẶC BIỆT 13×13 ĐỘ KHÓ CAO ====================
+
+    // MÀN 7 (idx 6): CHỈ GƯƠNG (2 nguồn, 2 pha lê, chuỗi phản xạ dài, không phân tách/portal/công tắc)
+    if(levelIndex === 6){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      let cx = s1.c, cy = s1.r, cd = s1.d, ok1 = true;
+      for(let k = 0; k < 5; k++){
+        const p = walk(cx, cy, cd, 2, 4); if(!p){ ok1 = false; break; }
+        const nd = perpDirs(cd, rnd)[0];
+        addMirror(p, cd, nd, null, k === 2 ? 0 : 1);
+        cx = p.c; cy = p.r; cd = nd;
+      }
+      if(!ok1) continue;
+      const t1 = walk(cx, cy, cd, 2, 4); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      cx = s2.c; cy = s2.r; cd = s2.d; let ok2 = true;
+      for(let k = 0; k < 4; k++){
+        const p = walk(cx, cy, cd, 2, 4); if(!p){ ok2 = false; break; }
+        const nd = perpDirs(cd, rnd)[0];
+        addMirror(p, cd, nd, null, k === 1 ? 0 : 1);
+        cx = p.c; cy = p.r; cd = nd;
+      }
+      if(!ok2) continue;
+      const t2 = walk(cx, cy, cd, 2, 4); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+
+      addNoise(24, 6);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 6, 2, 0);
+      if(res) return res;
+      continue;
+    }
+
+    // MÀN 8 (idx 7): CHỈ TIA PHÂN TÁCH (toàn bộ là lăng kính tách tia, 2 nguồn, 4 pha lê)
+    if(levelIndex === 7){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const sp1 = walk(s1.c, s1.r, s1.d, 2, 3); if(!sp1) continue;
+      const d1 = perpDirs(s1.d, rnd)[0]; addMirror(sp1, s1.d, d1, "split");
+      const sp2 = walk(sp1.c, sp1.r, d1, 1, 3); if(!sp2) continue;
+      const d2 = perpDirs(d1, rnd)[0]; addMirror(sp2, d1, d2, "split");
+      const sp3 = walk(sp2.c, sp2.r, d2, 1, 3); if(!sp3) continue;
+      const d3 = perpDirs(d2, rnd)[0]; addMirror(sp3, d2, d3, "split");
+      const t1 = walk(sp3.c, sp3.r, d3, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+
+      const sp4 = walk(sp1.c, sp1.r, s1.d, 2, 3); if(!sp4) continue;
+      const d4 = perpDirs(s1.d, rnd)[0]; addMirror(sp4, s1.d, d4, "split");
+      const t2 = walk(sp4.c, sp4.r, d4, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const sp5 = walk(s2.c, s2.r, s2.d, 2, 3); if(!sp5) continue;
+      const e1 = perpDirs(s2.d, rnd)[0]; addMirror(sp5, s2.d, e1, "split");
+      const sp6 = walk(sp5.c, sp5.r, e1, 1, 3); if(!sp6) continue;
+      const e2 = perpDirs(e1, rnd)[0]; addMirror(sp6, e1, e2, "split");
+      const t3 = walk(sp6.c, sp6.r, e2, 1, 3); if(!t3) continue;
+      tars.push({c: t3.c, r: t3.r}); used.add(keyOf(t3.c, t3.r));
+
+      const sp7 = walk(sp5.c, sp5.r, s2.d, 2, 3); if(!sp7) continue;
+      const e3 = perpDirs(s2.d, rnd)[0]; addMirror(sp7, s2.d, e3, "split");
+      const t4 = walk(sp7.c, sp7.r, e3, 1, 3); if(!t4) continue;
+      tars.push({c: t4.c, r: t4.r}); used.add(keyOf(t4.c, t4.r));
+
+      addNoise(22, 5, "split");
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 6, 4, 0);
+      if(res) return res;
+      continue;
+    }
+
+    // MÀN 9 (idx 8): CHỈ GƯƠNG VÀ CỔNG DỊCH CHUYỂN (2 nguồn, 2 cặp Portal, 2 pha lê)
+    if(levelIndex === 8){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const m1 = walk(s1.c, s1.r, s1.d, 2, 4); if(!m1) continue;
+      const d1 = perpDirs(s1.d, rnd)[0]; addMirror(m1, s1.d, d1);
+      const m2 = walk(m1.c, m1.r, d1, 2, 3); if(!m2) continue;
+      const d2 = perpDirs(d1, rnd)[0]; addMirror(m2, d1, d2);
+      const p1a = walk(m2.c, m2.r, d2, 1, 3); if(!p1a) continue; used.add(keyOf(p1a.c, p1a.r));
+      const p1b = findPortalExit(d2); if(!p1b) continue; used.add(keyOf(p1b.c, p1b.r)); rayCells.add(keyOf(p1b.c, p1b.r));
+      portals.push({a: {c: p1a.c, r: p1a.r}, b: {c: p1b.c, r: p1b.r}, col: PT_COLORS[0]});
+      const m3 = walk(p1b.c, p1b.r, d2, 1, 3); if(!m3) continue;
+      const d3 = perpDirs(d2, rnd)[0]; addMirror(m3, d2, d3, null, 0);
+      const m4 = walk(m3.c, m3.r, d3, 2, 3); if(!m4) continue;
+      const d4 = perpDirs(d3, rnd)[0]; addMirror(m4, d3, d4);
+      const t1 = walk(m4.c, m4.r, d4, 2, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const m5 = walk(s2.c, s2.r, s2.d, 2, 4); if(!m5) continue;
+      const e1 = perpDirs(s2.d, rnd)[0]; addMirror(m5, s2.d, e1);
+      const p2a = walk(m5.c, m5.r, e1, 1, 3); if(!p2a) continue; used.add(keyOf(p2a.c, p2a.r));
+      const p2b = findPortalExit(e1); if(!p2b) continue; used.add(keyOf(p2b.c, p2b.r)); rayCells.add(keyOf(p2b.c, p2b.r));
+      portals.push({a: {c: p2a.c, r: p2a.r}, b: {c: p2b.c, r: p2b.r}, col: PT_COLORS[1]});
+      const m6 = walk(p2b.c, p2b.r, e1, 1, 3); if(!m6) continue;
+      const e2 = perpDirs(e1, rnd)[0]; addMirror(m6, e1, e2);
+      const m7 = walk(m6.c, m6.r, e2, 2, 3); if(!m7) continue;
+      const e3 = perpDirs(e2, rnd)[0]; addMirror(m7, e2, e3);
+      const t2 = walk(m7.c, m7.r, e3, 2, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+
+      addNoise(22, 5);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 6, 2, 0);
+      if(res) return res;
+      continue;
+    }
+
+    // MÀN 10 (idx 9): CHỈ GƯƠNG VÀ CÔNG TẮC (2 nguồn khóa chéo nhau qua 2 công tắc – đá khóa)
+    if(levelIndex === 9){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const m1 = walk(s1.c, s1.r, s1.d, 2, 3); if(!m1) continue;
+      const d1 = perpDirs(s1.d, rnd)[0]; addMirror(m1, s1.d, d1);
+      const sw1 = walk(m1.c, m1.r, d1, 1, 2); if(!sw1) continue;
+      switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(sw1.c, sw1.r));
+      const m2 = walk(sw1.c, sw1.r, d1, 1, 3); if(!m2) continue;
+      const d2 = perpDirs(d1, rnd)[0]; addMirror(m2, d1, d2);
+      const g2 = walk(m2.c, m2.r, d2, 1, 2); if(!g2) continue;
+      gates.push({c: g2.c, r: g2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(g2.c, g2.r));
+      const m3 = walk(g2.c, g2.r, d2, 1, 3); if(!m3) continue;
+      const d3 = perpDirs(d2, rnd)[0]; addMirror(m3, d2, d3);
+      const t1 = walk(m3.c, m3.r, d3, 2, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const m4 = walk(s2.c, s2.r, s2.d, 2, 3); if(!m4) continue;
+      const e1 = perpDirs(s2.d, rnd)[0]; addMirror(m4, s2.d, e1);
+      const g1 = walk(m4.c, m4.r, e1, 1, 2); if(!g1) continue;
+      gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(g1.c, g1.r));
+      const m5 = walk(g1.c, g1.r, e1, 1, 3); if(!m5) continue;
+      const e2 = perpDirs(e1, rnd)[0]; addMirror(m5, e1, e2);
+      const sw2 = walk(m5.c, m5.r, e2, 1, 2); if(!sw2) continue;
+      switches.push({c: sw2.c, r: sw2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(sw2.c, sw2.r));
+      const m6 = walk(sw2.c, sw2.r, e2, 1, 3); if(!m6) continue;
+      const e3 = perpDirs(e2, rnd)[0]; addMirror(m6, e2, e3);
+      const t2 = walk(m6.c, m6.r, e3, 2, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+
+      addNoise(22, 5);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 6, 2, 2);
+      if(res) return res;
+      continue;
+    }
+
+    // MÀN 11 (idx 10): CHỈ GƯƠNG VÀ GƯƠNG PHÂN TÁCH (2 nguồn, 3 tách tia, 4 pha lê)
+    if(levelIndex === 10){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const m1 = walk(s1.c, s1.r, s1.d, 1, 3); if(!m1) continue;
+      const d1 = perpDirs(s1.d, rnd)[0]; addMirror(m1, s1.d, d1);
+      const sp1 = walk(m1.c, m1.r, d1, 1, 3); if(!sp1) continue;
+      const d1a = perpDirs(d1, rnd)[0]; addMirror(sp1, d1, d1a, "split");
+      const m2 = walk(sp1.c, sp1.r, d1a, 1, 3); if(!m2) continue;
+      const d1a2 = perpDirs(d1a, rnd)[0]; addMirror(m2, d1a, d1a2);
+      const t1 = walk(m2.c, m2.r, d1a2, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+
+      const sp2 = walk(sp1.c, sp1.r, d1, 2, 3); if(!sp2) continue;
+      const d2a = perpDirs(d1, rnd)[0]; addMirror(sp2, d1, d2a, "split");
+      const m3 = walk(sp2.c, sp2.r, d2a, 1, 3); if(!m3) continue;
+      const d2a2 = perpDirs(d2a, rnd)[0]; addMirror(m3, d2a, d2a2);
+      const t2 = walk(m3.c, m3.r, d2a2, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+      const m4 = walk(sp2.c, sp2.r, d1, 1, 3); if(!m4) continue;
+      const d2b = perpDirs(d1, rnd)[0]; addMirror(m4, d1, d2b, null, 0);
+      const t3 = walk(m4.c, m4.r, d2b, 1, 3); if(!t3) continue;
+      tars.push({c: t3.c, r: t3.r}); used.add(keyOf(t3.c, t3.r));
+
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const sp3 = walk(s2.c, s2.r, s2.d, 2, 3); if(!sp3) continue;
+      const e1 = perpDirs(s2.d, rnd)[0]; addMirror(sp3, s2.d, e1, "split");
+      const m5 = walk(sp3.c, sp3.r, e1, 1, 3); if(!m5) continue;
+      const e2 = perpDirs(e1, rnd)[0]; addMirror(m5, e1, e2);
+      const t4 = walk(m5.c, m5.r, e2, 1, 3); if(!t4) continue;
+      tars.push({c: t4.c, r: t4.r}); used.add(keyOf(t4.c, t4.r));
+
+      addNoise(22, 5);
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 6, 4, 0);
+      if(res) return res;
+      continue;
+    }
+
+    // MÀN 12 (idx 11): CHỈ GƯƠNG PHÂN TÁCH VÀ CỔNG DỊCH CHUYỂN (không gương thường, 2 cặp Portal, 4 pha lê)
+    if(levelIndex === 11){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const sp1 = walk(s1.c, s1.r, s1.d, 2, 3); if(!sp1) continue;
+      const d1 = perpDirs(s1.d, rnd)[0]; addMirror(sp1, s1.d, d1, "split");
+      const sp2 = walk(sp1.c, sp1.r, d1, 1, 3); if(!sp2) continue;
+      const d2 = perpDirs(d1, rnd)[0]; addMirror(sp2, d1, d2, "split");
+      const t1 = walk(sp2.c, sp2.r, d2, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+
+      const p1a = walk(sp1.c, sp1.r, s1.d, 1, 3); if(!p1a) continue; used.add(keyOf(p1a.c, p1a.r));
+      const p1b = findPortalExit(s1.d); if(!p1b) continue; used.add(keyOf(p1b.c, p1b.r)); rayCells.add(keyOf(p1b.c, p1b.r));
+      portals.push({a: {c: p1a.c, r: p1a.r}, b: {c: p1b.c, r: p1b.r}, col: PT_COLORS[0]});
+      const sp3 = walk(p1b.c, p1b.r, s1.d, 1, 3); if(!sp3) continue;
+      const d3 = perpDirs(s1.d, rnd)[0]; addMirror(sp3, s1.d, d3, "split");
+      const t2 = walk(sp3.c, sp3.r, d3, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const sp4 = walk(s2.c, s2.r, s2.d, 2, 3); if(!sp4) continue;
+      const e1 = perpDirs(s2.d, rnd)[0]; addMirror(sp4, s2.d, e1, "split");
+      const sp5 = walk(sp4.c, sp4.r, e1, 1, 3); if(!sp5) continue;
+      const e2 = perpDirs(e1, rnd)[0]; addMirror(sp5, e1, e2, "split");
+      const t3 = walk(sp5.c, sp5.r, e2, 1, 3); if(!t3) continue;
+      tars.push({c: t3.c, r: t3.r}); used.add(keyOf(t3.c, t3.r));
+
+      const p2a = walk(sp4.c, sp4.r, s2.d, 1, 3); if(!p2a) continue; used.add(keyOf(p2a.c, p2a.r));
+      const p2b = findPortalExit(s2.d); if(!p2b) continue; used.add(keyOf(p2b.c, p2b.r)); rayCells.add(keyOf(p2b.c, p2b.r));
+      portals.push({a: {c: p2a.c, r: p2a.r}, b: {c: p2b.c, r: p2b.r}, col: PT_COLORS[1]});
+      const sp6 = walk(p2b.c, p2b.r, s2.d, 1, 3); if(!sp6) continue;
+      const e3 = perpDirs(s2.d, rnd)[0]; addMirror(sp6, s2.d, e3, "split");
+      const t4 = walk(sp6.c, sp6.r, e3, 1, 3); if(!t4) continue;
+      tars.push({c: t4.c, r: t4.r}); used.add(keyOf(t4.c, t4.r));
+
+      addNoise(20, 4, "split");
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 6, 4, 0);
+      if(res) return res;
+      continue;
+    }
+
+    // MÀN 13 (idx 12): CHỈ GƯƠNG PHÂN TÁCH VÀ CÔNG TẮC (không gương thường, 3 nút chặn, 4 pha lê)
+    if(levelIndex === 12){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const sp1 = walk(s1.c, s1.r, s1.d, 1, 3); if(!sp1) continue;
+      const d1 = perpDirs(s1.d, rnd)[0]; addMirror(sp1, s1.d, d1, "split");
+      const sw1 = walk(sp1.c, sp1.r, d1, 1, 2); if(!sw1) continue;
+      switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(sw1.c, sw1.r));
+      const sp2 = walk(sw1.c, sw1.r, d1, 1, 3); if(!sp2) continue;
+      const d2 = perpDirs(d1, rnd)[0]; addMirror(sp2, d1, d2, "split");
+      const t1 = walk(sp2.c, sp2.r, d2, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+
+      const g1 = walk(sp1.c, sp1.r, s1.d, 1, 2); if(!g1) continue;
+      gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(g1.c, g1.r));
+      const sp3 = walk(g1.c, g1.r, s1.d, 1, 2); if(!sp3) continue;
+      const d3 = perpDirs(s1.d, rnd)[0]; addMirror(sp3, s1.d, d3, "split");
+      const sw2 = walk(sp3.c, sp3.r, d3, 1, 2); if(!sw2) continue;
+      switches.push({c: sw2.c, r: sw2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(sw2.c, sw2.r));
+      const t2 = walk(sw2.c, sw2.r, d3, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+
+      const g2 = walk(sp3.c, sp3.r, s1.d, 1, 2); if(!g2) continue;
+      gates.push({c: g2.c, r: g2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(g2.c, g2.r));
+      const sp4 = walk(g2.c, g2.r, s1.d, 1, 2); if(!sp4) continue;
+      const d4 = perpDirs(s1.d, rnd)[0]; addMirror(sp4, s1.d, d4, "split");
+      const t3 = walk(sp4.c, sp4.r, d4, 1, 3); if(!t3) continue;
+      tars.push({c: t3.c, r: t3.r}); used.add(keyOf(t3.c, t3.r));
+
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const sp5 = walk(s2.c, s2.r, s2.d, 1, 3); if(!sp5) continue;
+      const e1 = perpDirs(s2.d, rnd)[0]; addMirror(sp5, s2.d, e1, "split");
+      const sw3 = walk(sp5.c, sp5.r, e1, 1, 3); if(!sw3) continue;
+      switches.push({c: sw3.c, r: sw3.r, id: 3, col: SW_COLORS[2]}); used.add(keyOf(sw3.c, sw3.r));
+
+      const g3 = walk(sp5.c, sp5.r, s2.d, 1, 2); if(!g3) continue;
+      gates.push({c: g3.c, r: g3.r, id: 3, col: SW_COLORS[2]}); used.add(keyOf(g3.c, g3.r));
+      const sp6 = walk(g3.c, g3.r, s2.d, 1, 3); if(!sp6) continue;
+      const e2 = perpDirs(s2.d, rnd)[0]; addMirror(sp6, s2.d, e2, "split");
+      const t4 = walk(sp6.c, sp6.r, e2, 1, 3); if(!t4) continue;
+      tars.push({c: t4.c, r: t4.r}); used.add(keyOf(t4.c, t4.r));
+
+      addNoise(20, 4, "split");
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 6, 4, 3);
+      if(res) return res;
+      continue;
+    }
+
+    // MÀN 14 (idx 13): ĐẶC BIỆT KHÔNG GƯƠNG THƯỜNG (Gương phân tách + 2 Portal + 2 Công tắc, 4 pha lê)
+    if(levelIndex === 13){
+      const s1 = pickEdgeSource(-1); if(!s1) continue;
+      srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+      const sp1 = walk(s1.c, s1.r, s1.d, 1, 3); if(!sp1) continue;
+      const d1 = perpDirs(s1.d, rnd)[0]; addMirror(sp1, s1.d, d1, "split");
+      const sw1 = walk(sp1.c, sp1.r, d1, 1, 2); if(!sw1) continue;
+      switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(sw1.c, sw1.r));
+      const sp2 = walk(sw1.c, sw1.r, d1, 1, 3); if(!sp2) continue;
+      const d2 = perpDirs(d1, rnd)[0]; addMirror(sp2, d1, d2, "split");
+      const t1 = walk(sp2.c, sp2.r, d2, 1, 3); if(!t1) continue;
+      tars.push({c: t1.c, r: t1.r}); used.add(keyOf(t1.c, t1.r));
+
+      const g1 = walk(sp1.c, sp1.r, s1.d, 1, 2); if(!g1) continue;
+      gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(g1.c, g1.r));
+      const p1a = walk(g1.c, g1.r, s1.d, 1, 2); if(!p1a) continue; used.add(keyOf(p1a.c, p1a.r));
+      const p1b = findPortalExit(s1.d); if(!p1b) continue; used.add(keyOf(p1b.c, p1b.r)); rayCells.add(keyOf(p1b.c, p1b.r));
+      portals.push({a: {c: p1a.c, r: p1a.r}, b: {c: p1b.c, r: p1b.r}, col: PT_COLORS[0]});
+      const sp3 = walk(p1b.c, p1b.r, s1.d, 1, 3); if(!sp3) continue;
+      const d3 = perpDirs(s1.d, rnd)[0]; addMirror(sp3, s1.d, d3, "split");
+      const t2 = walk(sp3.c, sp3.r, d3, 1, 3); if(!t2) continue;
+      tars.push({c: t2.c, r: t2.r}); used.add(keyOf(t2.c, t2.r));
+
+      const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
+      srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
+      const sp4 = walk(s2.c, s2.r, s2.d, 1, 3); if(!sp4) continue;
+      const e1 = perpDirs(s2.d, rnd)[0]; addMirror(sp4, s2.d, e1, "split");
+      const sw2 = walk(sp4.c, sp4.r, e1, 1, 2); if(!sw2) continue;
+      switches.push({c: sw2.c, r: sw2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(sw2.c, sw2.r));
+      const sp5 = walk(sw2.c, sw2.r, e1, 1, 3); if(!sp5) continue;
+      const e2 = perpDirs(e1, rnd)[0]; addMirror(sp5, e1, e2, "split");
+      const t3 = walk(sp5.c, sp5.r, e2, 1, 3); if(!t3) continue;
+      tars.push({c: t3.c, r: t3.r}); used.add(keyOf(t3.c, t3.r));
+
+      const g2 = walk(sp4.c, sp4.r, s2.d, 1, 2); if(!g2) continue;
+      gates.push({c: g2.c, r: g2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(g2.c, g2.r));
+      const p2a = walk(g2.c, g2.r, s2.d, 1, 2); if(!p2a) continue; used.add(keyOf(p2a.c, p2a.r));
+      const p2b = findPortalExit(s2.d); if(!p2b) continue; used.add(keyOf(p2b.c, p2b.r)); rayCells.add(keyOf(p2b.c, p2b.r));
+      portals.push({a: {c: p2a.c, r: p2a.r}, b: {c: p2b.c, r: p2b.r}, col: PT_COLORS[1]});
+      const sp6 = walk(p2b.c, p2b.r, s2.d, 1, 3); if(!sp6) continue;
+      const e3 = perpDirs(s2.d, rnd)[0]; addMirror(sp6, s2.d, e3, "split");
+      const t4 = walk(sp6.c, sp6.r, e3, 1, 3); if(!t4) continue;
+      tars.push({c: t4.c, r: t4.r}); used.add(keyOf(t4.c, t4.r));
+
+      addNoise(20, 4, "split");
+      const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, 6, 4, 2);
+      if(res) return res;
+      continue;
+    }
+
+    // ==================== MÀN 15–20: 13×13 TỔNG HỢP ĐỘ KHÓ CAO NHẤT ====================
     const s1 = pickEdgeSource(-1); if(!s1) continue;
-    srcs.push({c: s1.c, r: s1.r, d: s1.d});
-    used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
+    srcs.push({c: s1.c, r: s1.r, d: s1.d}); used.add(keyOf(s1.c, s1.r)); rayCells.add(keyOf(s1.c, s1.r));
 
     const m1 = walk(s1.c, s1.r, s1.d, 1, 3); if(!m1) continue;
-    const d1 = perpDirs(s1.d, rnd)[0];
-    mir.push({c: m1.c, r: m1.r, t: mirrorTypeForTurn(s1.d, d1), rot: 1});
-    used.add(keyOf(m1.c, m1.r));
+    const d1 = perpDirs(s1.d, rnd)[0]; addMirror(m1, s1.d, d1);
 
-    // Tách tia 1
     const sp1 = walk(m1.c, m1.r, d1, 1, 3); if(!sp1) continue;
-    const d1a = perpDirs(d1, rnd)[0];
-    mir.push({c: sp1.c, r: sp1.r, t: mirrorTypeForTurn(d1, d1a), rot: 1, kind: "split"});
-    used.add(keyOf(sp1.c, sp1.r));
+    const d1a = perpDirs(d1, rnd)[0]; addMirror(sp1, d1, d1a, "split");
 
-    // Nhánh 1A (phản xạ): Công tắc 1 -> Gương -> Pha lê 1
     const sw1 = walk(sp1.c, sp1.r, d1a, 1, 2); if(!sw1) continue;
-    switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]});
-    used.add(keyOf(sw1.c, sw1.r));
-
+    switches.push({c: sw1.c, r: sw1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(sw1.c, sw1.r));
     const m1a = walk(sw1.c, sw1.r, d1a, 1, 3); if(!m1a) continue;
-    const d1a2 = perpDirs(d1a, rnd)[0];
-    mir.push({c: m1a.c, r: m1a.r, t: mirrorTypeForTurn(d1a, d1a2), rot: 1});
-    used.add(keyOf(m1a.c, m1a.r));
-
+    const d1a2 = perpDirs(d1a, rnd)[0]; addMirror(m1a, d1a, d1a2);
     const tar1 = walk(m1a.c, m1a.r, d1a2, 1, 3); if(!tar1) continue;
-    tars.push({c: tar1.c, r: tar1.r});
-    used.add(keyOf(tar1.c, tar1.r));
+    tars.push({c: tar1.c, r: tar1.r}); used.add(keyOf(tar1.c, tar1.r));
 
-    // Nhánh 1B (đi thẳng): Đá khóa 1 -> Portal 1A ~> Portal 1B -> Tách tia 2
     const g1 = walk(sp1.c, sp1.r, d1, 1, 2); if(!g1) continue;
-    gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]});
-    used.add(keyOf(g1.c, g1.r));
-
-    const p1a = walk(g1.c, g1.r, d1, 1, 2); if(!p1a) continue;
-    used.add(keyOf(p1a.c, p1a.r));
-    const p1b = findPortalExit(d1); if(!p1b) continue;
-    used.add(keyOf(p1b.c, p1b.r)); rayCells.add(keyOf(p1b.c, p1b.r));
+    gates.push({c: g1.c, r: g1.r, id: 1, col: SW_COLORS[0]}); used.add(keyOf(g1.c, g1.r));
+    const p1a = walk(g1.c, g1.r, d1, 1, 2); if(!p1a) continue; used.add(keyOf(p1a.c, p1a.r));
+    const p1b = findPortalExit(d1); if(!p1b) continue; used.add(keyOf(p1b.c, p1b.r)); rayCells.add(keyOf(p1b.c, p1b.r));
     portals.push({a: {c: p1a.c, r: p1a.r}, b: {c: p1b.c, r: p1b.r}, col: PT_COLORS[0]});
 
-    // Tách tia 2
     const sp2 = walk(p1b.c, p1b.r, d1, 1, 3); if(!sp2) continue;
-    const d2a = perpDirs(d1, rnd)[0];
-    mir.push({c: sp2.c, r: sp2.r, t: mirrorTypeForTurn(d1, d2a), rot: 1, kind: "split"});
-    used.add(keyOf(sp2.c, sp2.r));
+    const d2a = perpDirs(d1, rnd)[0]; addMirror(sp2, d1, d2a, "split");
 
-    // Nhánh 2A (phản xạ): Công tắc 2 -> Pha lê 2
     const sw2 = walk(sp2.c, sp2.r, d2a, 1, 2); if(!sw2) continue;
-    switches.push({c: sw2.c, r: sw2.r, id: 2, col: SW_COLORS[1]});
-    used.add(keyOf(sw2.c, sw2.r));
-
+    switches.push({c: sw2.c, r: sw2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(sw2.c, sw2.r));
     const tar2 = walk(sw2.c, sw2.r, d2a, 1, 3); if(!tar2) continue;
-    tars.push({c: tar2.c, r: tar2.r});
-    used.add(keyOf(tar2.c, tar2.r));
+    tars.push({c: tar2.c, r: tar2.r}); used.add(keyOf(tar2.c, tar2.r));
 
-    // Nhánh 2B (đi thẳng): Đá khóa 2 -> Gương -> Pha lê 3
     const g2 = walk(sp2.c, sp2.r, d1, 1, 2); if(!g2) continue;
-    gates.push({c: g2.c, r: g2.r, id: 2, col: SW_COLORS[1]});
-    used.add(keyOf(g2.c, g2.r));
-
+    gates.push({c: g2.c, r: g2.r, id: 2, col: SW_COLORS[1]}); used.add(keyOf(g2.c, g2.r));
     const m2b = walk(g2.c, g2.r, d1, 1, 2); if(!m2b) continue;
-    const d2b = perpDirs(d1, rnd)[0];
-    mir.push({c: m2b.c, r: m2b.r, t: mirrorTypeForTurn(d1, d2b), rot: 1});
-    used.add(keyOf(m2b.c, m2b.r));
-
+    const d2b = perpDirs(d1, rnd)[0]; addMirror(m2b, d1, d2b);
     const tar3 = walk(m2b.c, m2b.r, d2b, 1, 3); if(!tar3) continue;
-    tars.push({c: tar3.c, r: tar3.r});
-    used.add(keyOf(tar3.c, tar3.r));
+    tars.push({c: tar3.c, r: tar3.r}); used.add(keyOf(tar3.c, tar3.r));
 
-    // === CÂY 2 (NGUỒN 2): 1 Tách tia + 1 Portal + 1 Công tắc/Đá khóa + 1 Pha lê ===
     const s2 = pickEdgeSource(s1.edge); if(!s2) continue;
-    srcs.push({c: s2.c, r: s2.r, d: s2.d});
-    used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
-
-    // Tách tia 3
+    srcs.push({c: s2.c, r: s2.r, d: s2.d}); used.add(keyOf(s2.c, s2.r)); rayCells.add(keyOf(s2.c, s2.r));
     const sp3 = walk(s2.c, s2.r, s2.d, 1, 3); if(!sp3) continue;
-    const d3a = perpDirs(s2.d, rnd)[0];
-    mir.push({c: sp3.c, r: sp3.r, t: mirrorTypeForTurn(s2.d, d3a), rot: 1, kind: "split"});
-    used.add(keyOf(sp3.c, sp3.r));
+    const d3a = perpDirs(s2.d, rnd)[0]; addMirror(sp3, s2.d, d3a, "split");
 
-    // Nhánh 3A (phản xạ): Gương -> Công tắc 3
     const m3a = walk(sp3.c, sp3.r, d3a, 1, 3); if(!m3a) continue;
-    const d3a2 = perpDirs(d3a, rnd)[0];
-    mir.push({c: m3a.c, r: m3a.r, t: mirrorTypeForTurn(d3a, d3a2), rot: 1});
-    used.add(keyOf(m3a.c, m3a.r));
-
+    const d3a2 = perpDirs(d3a, rnd)[0]; addMirror(m3a, d3a, d3a2);
     const sw3 = walk(m3a.c, m3a.r, d3a2, 1, 3); if(!sw3) continue;
-    switches.push({c: sw3.c, r: sw3.r, id: 3, col: SW_COLORS[2]});
-    used.add(keyOf(sw3.c, sw3.r));
+    switches.push({c: sw3.c, r: sw3.r, id: 3, col: SW_COLORS[2]}); used.add(keyOf(sw3.c, sw3.r));
 
-    // Nhánh 3B (đi thẳng): Đá khóa 3 -> Portal 2A ~> Portal 2B -> Gương -> Pha lê 4
     const g3 = walk(sp3.c, sp3.r, s2.d, 1, 2); if(!g3) continue;
-    gates.push({c: g3.c, r: g3.r, id: 3, col: SW_COLORS[2]});
-    used.add(keyOf(g3.c, g3.r));
-
-    const p2a = walk(g3.c, g3.r, s2.d, 1, 2); if(!p2a) continue;
-    used.add(keyOf(p2a.c, p2a.r));
-    const p2b = findPortalExit(s2.d); if(!p2b) continue;
-    used.add(keyOf(p2b.c, p2b.r)); rayCells.add(keyOf(p2b.c, p2b.r));
+    gates.push({c: g3.c, r: g3.r, id: 3, col: SW_COLORS[2]}); used.add(keyOf(g3.c, g3.r));
+    const p2a = walk(g3.c, g3.r, s2.d, 1, 2); if(!p2a) continue; used.add(keyOf(p2a.c, p2a.r));
+    const p2b = findPortalExit(s2.d); if(!p2b) continue; used.add(keyOf(p2b.c, p2b.r)); rayCells.add(keyOf(p2b.c, p2b.r));
     portals.push({a: {c: p2a.c, r: p2a.r}, b: {c: p2b.c, r: p2b.r}, col: PT_COLORS[1]});
 
     const m3b = walk(p2b.c, p2b.r, s2.d, 1, 3); if(!m3b) continue;
-    const d3b = perpDirs(s2.d, rnd)[0];
-    mir.push({c: m3b.c, r: m3b.r, t: mirrorTypeForTurn(s2.d, d3b), rot: 1});
-    used.add(keyOf(m3b.c, m3b.r));
-
+    const d3b = perpDirs(s2.d, rnd)[0]; addMirror(m3b, s2.d, d3b);
     const tar4 = walk(m3b.c, m3b.r, d3b, 1, 3); if(!tar4) continue;
-    tars.push({c: tar4.c, r: tar4.r});
-    used.add(keyOf(tar4.c, tar4.r));
+    tars.push({c: tar4.c, r: tar4.r}); used.add(keyOf(tar4.c, tar4.r));
 
-    // Khóa 1 gương thường làm gương cố định
     const normalMirrors = mir.filter(m => !m.kind);
     if(normalMirrors.length >= 2){
       normalMirrors[Math.floor(rnd() * normalMirrors.length)].rot = 0;
     }
 
-    // Thêm đá cản (18–24 viên) & gương nhiễu (4–6 cái) hoàn toàn ngoài đường tia
-    const blkTarget = 18 + (levelIndex % 7);
-    for(let t = 0; t < 180 && blk.length < blkTarget; t++){
-      const bc = randInt(0, N-1), br = randInt(0, N-1);
-      if(!used.has(keyOf(bc, br)) && !rayCells.has(keyOf(bc, br))){
-        blk.push({c: bc, r: br});
-        used.add(keyOf(bc, br));
-      }
-    }
-    const decoyTarget = 4 + (levelIndex % 3);
-    let decoys = 0;
-    for(let t = 0; t < 100 && decoys < decoyTarget; t++){
-      const dc = randInt(0, N-1), dr = randInt(0, N-1);
-      if(!used.has(keyOf(dc, dr)) && !rayCells.has(keyOf(dc, dr))){
-        mir.push({c: dc, r: dr, t: rnd() < 0.5 ? "/" : "\\", rot: 1});
-        used.add(keyOf(dc, dr));
-        decoys++;
-      }
-    }
-
-    const lvl = { n: N, srcs, tars, blk, mir, portals, switches, gates };
-
-    // KIỂM CHỨNG LỚP 1: Trạng thái lời giải PHẢI sáng đủ 4/4 pha lê và kích hoạt đủ 3/3 công tắc
-    const solSim = simulateBoard(lvl, 650);
-    if(!solSim.allHit || solSim.hitSet.size !== 4 || solSim.activeSwitches.size !== 3) continue;
-
-    // KIỂM CHỨNG LỚP 2: Xáo trộn các gương xoay được (rot === 1)
-    const rotMirrors = lvl.mir.filter(m => m.rot === 1);
-    let flipped = 0;
-    for(const m of rotMirrors){
-      if(rnd() < 0.68){ m.t = m.t === "/" ? "\\" : "/"; flipped++; }
-    }
-    if(flipped < 4){
-      for(let i = 0; i < Math.min(5, rotMirrors.length); i++){
-        rotMirrors[i].t = rotMirrors[i].t === "/" ? "\\" : "/";
-      }
-    }
-
-    // KIỂM CHỨNG LỚP 3: Trạng thái ban đầu chưa tự thắng
-    if(simulateBoard(lvl, 650).allHit) continue;
-
-    return lvl;
+    addNoise(20 + (levelIndex % 6), 5 + (levelIndex % 3));
+    const flipTarget = 6;
+    const res = finalizeLevel({n:N, srcs, tars, blk, mir, portals, switches, gates}, rnd, flipTarget, 4, 3);
+    if(res) return res;
   }
 
-  // Fallback 13×13 đã kiểm chứng 100% (2 nguồn, 4 pha lê, 2 portal, 3 tách tia, 3 nút chặn)
+  // Fallback tuyệt đối
   return {
-    n: 13,
+    n: 13, maxMoves: 6,
     srcs: [{c:0,r:2,d:0}, {c:0,r:10,d:0}],
     tars: [{c:4,r:0}, {c:11,r:0}, {c:12,r:6}, {c:12,r:10}],
-    switches: [
-      {c:2,r:1,id:1,col:SW_COLORS[0]},
-      {c:9,r:1,id:2,col:SW_COLORS[1]},
-      {c:3,r:8,id:3,col:SW_COLORS[2]}
-    ],
-    gates: [
-      {c:4,r:2,id:1,col:SW_COLORS[0]},
-      {c:10,r:2,id:2,col:SW_COLORS[1]},
-      {c:5,r:10,id:3,col:SW_COLORS[2]}
-    ],
-    portals: [
-      {a:{c:5,r:2}, b:{c:7,r:2}, col:PT_COLORS[0]},
-      {a:{c:6,r:10}, b:{c:8,r:10}, col:PT_COLORS[1]}
-    ],
-    blk: [
-      {c:6,r:0},{c:6,r:1},{c:6,r:2},{c:6,r:3},{c:6,r:4},{c:6,r:5},
-      {c:7,r:9},{c:7,r:10},{c:7,r:11},{c:7,r:12},
-      {c:1,r:5},{c:3,r:5},{c:9,r:6},{c:11,r:8}
-    ],
+    switches: [{c:2,r:1,id:1,col:SW_COLORS[0]}, {c:9,r:1,id:2,col:SW_COLORS[1]}, {c:3,r:8,id:3,col:SW_COLORS[2]}],
+    gates: [{c:4,r:2,id:1,col:SW_COLORS[0]}, {c:10,r:2,id:2,col:SW_COLORS[1]}, {c:5,r:10,id:3,col:SW_COLORS[2]}],
+    portals: [{a:{c:5,r:2}, b:{c:7,r:2}, col:PT_COLORS[0]}, {a:{c:6,r:10}, b:{c:8,r:10}, col:PT_COLORS[1]}],
+    blk: [{c:6,r:0},{c:6,r:1},{c:6,r:2},{c:6,r:3},{c:6,r:4},{c:6,r:5},{c:7,r:9},{c:7,r:10},{c:7,r:11},{c:7,r:12}],
     mir: [
-      {c:2,r:2,t:"\\",rot:1,kind:"split"},
-      {c:2,r:0,t:"\\",rot:1},
-      {c:9,r:2,t:"\\",rot:1,kind:"split"},
-      {c:9,r:0,t:"\\",rot:1},
-      {c:12,r:2,t:"/",rot:1},
-      {c:3,r:10,t:"\\",rot:1,kind:"split"}
+      {c:2,r:2,t:"\\",rot:1,kind:"split"},{c:2,r:0,t:"\\",rot:1},
+      {c:9,r:2,t:"\\",rot:1,kind:"split"},{c:9,r:0,t:"\\",rot:1},
+      {c:12,r:2,t:"/",rot:1},{c:3,r:10,t:"\\",rot:1,kind:"split"}
     ]
   };
 }
 
-const LEVELS = Array.from({length: 20}, (_, i) => generateLevel13Ultra(i));
+const LEVELS = Array.from({length: 20}, (_, i) => generateLevel(i));
 
 // 3. ÂM THANH WEB AUDIO API
 class SFX {
@@ -580,12 +1030,13 @@ class SFX {
   }
   rotate(){ this.tone(540,"sine",0.07,0.08); this.tone(720,"triangle",0.08,0.06,0.03); }
   locked(){ this.tone(200,"sawtooth",0.11,0.05); }
+  fail(){ this.tone(230,"sawtooth",0.14,0.08); this.tone(160,"sawtooth",0.22,0.08,0.09); }
   unlockGate(){ this.tone(440,"triangle",0.12,0.1); this.tone(880,"sine",0.18,0.09,0.06); }
   win(){ [523.2,659.2,784,1046.5].forEach((f,i)=>this.tone(f,"triangle",0.28,0.11,i*0.075)); }
 }
 
 // 4. TRẠNG THÁI & LƯU TIẾN TRÌNH
-const SAVE_KEY = "light_weaver_coop_13x13_ultra_v1";
+const SAVE_KEY = "light_weaver_coop_special_v1";
 let progress = { unlocked: 0, completed: [] };
 try {
   const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -596,12 +1047,19 @@ function saveProgress(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(prog
 const sfx = new SFX();
 const cv = $("gameCanvas"), ctx = cv.getContext("2d");
 let curIdx = clamp(progress.unlocked, 0, LEVELS.length - 1);
-let state = null, moves = 0, solved = false, prevSwitchCount = 0;
-let particles = [], toastTimer = null, winTimer = null;
+let state = null, moves = 0, solved = false, resetting = false, prevSwitchCount = 0;
+let particles = [], toastTimer = null, winTimer = null, resetTimer = null;
 
 function showToast(msg){
   const el = $("toast"); el.textContent = msg; el.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>el.classList.remove("show"), 2300);
+}
+
+function updateMoveUI(){
+  const maxM = state ? state.maxMoves : 6;
+  $("moveCount").textContent = `${moves} / ${maxM}`;
+  const remain = maxM - moves;
+  $("movePill").classList.toggle("danger", remain <= 1 && !solved);
 }
 
 // 5. KẾT NỐI P2P (PEERJS + TURN SERVER)
@@ -655,7 +1113,7 @@ function setupConnection(c){
         msg.mirTypes.forEach((t, i) => { if(state.mir[i]) state.mir[i].t = t; });
       }
       moves = msg.moves || 0;
-      $("moveCount").textContent = moves;
+      updateMoveUI();
       checkWin();
     } else if(msg.type === "rotate"){
       if(msg.curIdx !== curIdx) loadLevel(msg.curIdx, false);
@@ -663,7 +1121,7 @@ function setupConnection(c){
       if(m && m.rot){
         m.t = msg.t;
         moves = msg.moves;
-        $("moveCount").textContent = moves;
+        updateMoveUI();
         sfx.rotate();
         checkWin();
       }
@@ -762,13 +1220,14 @@ $("btnCopyLink").onclick = async () => {
 // 6. LOGIC GAME
 function loadLevel(idx, broadcast = true){
   clearTimeout(winTimer);
+  clearTimeout(resetTimer);
   curIdx = clamp(idx, 0, LEVELS.length - 1);
   state = JSON.parse(JSON.stringify(LEVELS[curIdx]));
-  moves = 0; solved = false; particles = [];
+  moves = 0; solved = false; resetting = false; particles = [];
   prevSwitchCount = simulateBoard(state, cv.width).activeSwitches.size;
-  $("moveCount").textContent = "0";
+  updateMoveUI();
   $("lvlTitle").textContent = `Màn ${curIdx + 1} / ${LEVELS.length}`;
-  $("gridBadge").textContent = `13×13 • ${state.srcs.length} Nguồn • ${state.tars.length} Pha lê`;
+  $("gridBadge").textContent = `${state.n}×${state.n} • ${state.srcs.length} Nguồn • ${state.tars.length} Pha lê`;
   $("btnPrev").disabled = curIdx === 0;
   $("btnNext").disabled = curIdx >= progress.unlocked || curIdx === LEVELS.length - 1;
   if(broadcast) sendNet({ type: "load", idx: curIdx, progress });
@@ -796,6 +1255,7 @@ function checkWin(){
 
   if(allHit && !solved){
     solved = true;
+    updateMoveUI();
     sfx.win();
     state.tars.forEach(t => burst(t.c*S + S/2, t.r*S + S/2, "#6ee7b7"));
     if(!progress.completed.includes(curIdx)) progress.completed.push(curIdx);
@@ -804,12 +1264,22 @@ function checkWin(){
     $("btnNext").disabled = curIdx === LEVELS.length - 1;
 
     if(curIdx === LEVELS.length - 1){
-      showToast("Tuyệt vời! Đã hoàn thành tất cả 20 màn 13×13!");
+      showToast("Tuyệt vời! Đã hoàn thành tất cả 20 màn!");
       winTimer = setTimeout(()=>$("winModal").classList.add("open"), 900);
     } else {
       showToast(`Qua Màn ${curIdx + 1} rồi!`);
       winTimer = setTimeout(()=>{ if(solved && curIdx + 1 < LEVELS.length) loadLevel(curIdx + 1, false); }, 1050);
     }
+    return;
+  }
+
+  if(!solved && moves >= state.maxMoves && !resetting){
+    resetting = true;
+    sfx.fail();
+    showToast(`Hết ${state.maxMoves} lượt xoay! Đang xếp lại Màn ${curIdx + 1}...`);
+    resetTimer = setTimeout(() => {
+      loadLevel(curIdx, false);
+    }, 750);
   }
 }
 
@@ -922,7 +1392,6 @@ function render(now){
     drawPortal(ctx, p.b.c*S + S/2, p.b.r*S + S/2, S * 0.36, p.col, now);
   }
 
-  // 2 Nguồn sáng
   for(const s of state.srcs){
     const sx = s.c*S + S/2, sy = s.r*S + S/2;
     ctx.save();
@@ -931,7 +1400,6 @@ function render(now){
     ctx.restore();
   }
 
-  // 4 Pha lê đích
   state.tars.forEach((t, idx) => {
     const lit = hitSet.has(idx);
     const tx = t.c*S + S/2, ty = t.r*S + S*0.75;
@@ -941,7 +1409,6 @@ function render(now){
     ctx.restore();
   });
 
-  // Gương & 3 Lăng kính tách tia
   for(const m of state.mir){
     const cx = m.c*S + S/2, cy = m.r*S + S/2, pad = S * 0.09, arm = S * 0.28;
     const isSplit = m.kind === "split";
@@ -973,7 +1440,6 @@ function render(now){
     ctx.restore();
   }
 
-  // Tia sáng
   ctx.save();
   ctx.strokeStyle = allHit ? "#6ee7b7" : "#ffd166";
   ctx.shadowColor = ctx.strokeStyle;
@@ -1011,7 +1477,7 @@ function render(now){
 
 // 8. TƯƠNG TÁC NGƯỜI CHƠI
 cv.addEventListener("pointerdown", e => {
-  if(solved) return;
+  if(solved || resetting) return;
   const r = cv.getBoundingClientRect();
   const c = Math.floor((e.clientX - r.left) / r.width * state.n);
   const row = Math.floor((e.clientY - r.top) / r.height * state.n);
@@ -1019,7 +1485,8 @@ cv.addEventListener("pointerdown", e => {
   if(!m) return;
   if(!m.rot){ sfx.locked(); showToast("Gương hồng cố định không thể xoay."); return; }
   m.t = m.t === "/" ? "\\" : "/";
-  moves++; $("moveCount").textContent = moves;
+  moves++;
+  updateMoveUI();
   sfx.rotate();
   sendNet({ type: "rotate", curIdx, c, r: row, t: m.t, moves });
   checkWin();
@@ -1035,13 +1502,13 @@ $("btnSound").onclick = e => {
 
 function openLevelModal(){
   const grid = $("levelGrid");
-  grid.innerHTML = LEVELS.map((_, i) => {
+  grid.innerHTML = LEVELS.map((lv, i) => {
     const locked = i > progress.unlocked;
     const done = progress.completed.includes(i);
     const active = i === curIdx;
     return `<button class="lvl-card ${locked?"locked":""} ${done?"done":""} ${active?"active":""}" data-i="${i}" ${locked?"disabled":""}>
       <span class="lvl-num">${i + 1}</span>
-      <span class="lvl-st">${done ? "★ Xong" : locked ? "Khóa" : "13×13"}</span>
+      <span class="lvl-st">${done ? "★ Xong" : locked ? "Khóa" : `${lv.n}×${lv.n} • ${lv.maxMoves}L`}</span>
     </button>`;
   }).join("");
   grid.querySelectorAll("[data-i]").forEach(b => b.onclick = () => {
