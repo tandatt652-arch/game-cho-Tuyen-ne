@@ -324,6 +324,38 @@ svg { width: 100%; height: 100%; display: block; }
   .ending-stats { grid-template-columns: 1fr 1fr; }
 }
 
+/* Floating in-game Chat Bar */
+#chat-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom, 18px));
+  transform: translateX(-50%);
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 14px;
+  width: min(92vw, 420px);
+  background: rgba(24, 17, 54, 0.92);
+  border: 1.5px solid rgba(255, 224, 150, 0.45);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(8, 5, 24, 0.55);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
+}
+#chat-bar.hidden { display: none; }
+#chat-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fffaf0;
+  font: 600 14px/1.3 'Nunito', 'Fredoka', sans-serif;
+}
+#chat-input::placeholder { color: rgba(235, 224, 255, 0.55); }
+#chat-bar .chat-x { width: 30px; height: 30px; flex: 0 0 30px; }
+
   </style>
 </head>
 <body>
@@ -342,21 +374,21 @@ svg { width: 100%; height: 100%; display: block; }
 window.CONFIG = {
   // --- Names -----------------------------------------------------------
   playerName: 'Tuyến',         // tên người chơi (người nhận quà)
-  senderName: 'Anh',           // tên người gửi
-  anniversaryDate: '2026-11-26', // YYYY-MM-DD — ngày kỷ niệm 5 tháng
+  senderName: 'Đạt',           // tên người gửi
+  anniversaryDate: '29/06/2026', // YYYY-MM-DD — ngày kỷ niệm 5 tháng
   monthsTogether: 5,
 
   // --- Companion / shared pet -----------------------------------------
   // The mascot that follows the player. If you share a pet name, put it here.
-  companionName: 'Lumi',
+  companionName: 'Cúnn',
   petName: '',                 // tên thú cưng chung (nếu có) — shown in the room & companion care
 
   // --- Short personal lines --------------------------------------------
   // Little things one of you often says. Shown occasionally by NPCs / the companion.
   sayings: [
-    'Ăn gì chưa đó?',
-    'Ngủ sớm đi nha.',
-    'Một ván nữa thôi!',
+    'Ăn gì chưaa',
+    'Ngủ sớm i nha.',
+    'Ngủ ngoann nhe',
   ],
 
   // Hobbies / favourite things — some appear as objects in the world.
@@ -376,21 +408,21 @@ window.CONFIG = {
   // Add, remove or rewrite freely. The game places up to 15 notes in the world
   // (3 per world, in order). Extra notes are ignored; missing ones fall back to neutral text.
   memoryNotes: [
-    { category: 'little',   title: 'Lời chào đầu tiên',     text: 'Mọi thứ bắt đầu từ một lời chào rất bình thường.' },
-    { category: 'everyday', title: 'Chào buổi sáng',        text: 'Một tin nhắn buổi sáng có thể làm cả ngày dễ chịu hơn.' },
-    { category: 'funny',    title: 'Lỗi gõ đáng yêu',       text: 'Có những lỗi chính tả trở thành câu nói riêng của hai đứa.' },
-    { category: 'favorite', title: 'Món uống chân ái',      text: 'Nếu phải chọn một món uống cả đời, chắc chắn là trà sữa.' },
-    { category: 'little',   title: 'Chuyện trò đêm khuya',  text: 'Những cuộc trò chuyện tưởng chỉ 5 phút mà kéo dài đến khuya.' },
-    { category: 'funny',    title: 'Một ván nữa thôi',      text: '"Một ván nữa thôi" — và rồi thêm mười ván nữa.' },
-    { category: 'everyday', title: 'Ăn gì chưa đó?',        text: 'Câu hỏi quen thuộc nhất: "Ăn gì chưa?"' },
-    { category: 'favorite', title: 'Sở thích nhỏ xinh',     text: 'Những sở thích nhỏ, khi chia sẻ cùng ai đó, trở nên lớn hơn.' },
-    { category: 'little',   title: 'Bài hát chung',         text: 'Có những bài hát giờ nghe lại là nhớ đến một người.' },
-    { category: 'everyday', title: 'Chúc ngủ ngon',         text: 'Lời chúc ngủ ngon là dấu chấm hết dịu dàng cho mỗi ngày.' },
-    { category: 'funny',    title: 'Câu đùa của riêng mình',text: 'Có những câu đùa chỉ hai người mới hiểu.' },
-    { category: 'favorite', title: 'Ngày bình yên',         text: 'Một ngày yên bình, không cần đi đâu xa, vẫn là một ngày đẹp.' },
-    { category: 'hidden',   title: 'Một bí mật nhỏ',        text: 'Có những điều nhỏ xíu mà anh vẫn luôn nhớ.' },
-    { category: 'hidden',   title: 'Một bí mật nữa',        text: 'Thế giới này còn nhiều chỗ chưa khám phá — giống như chúng ta vậy.' },
-    { category: 'hidden',   title: 'Mảnh ghi chú cuối',     text: 'Cảm ơn vì đã đi cùng nhau đến đây.' },
+    { category: 'little',   title: '1.Một người xuất hiện',     text: 'Có những người bước vào cuộc sống của mình rất tự nhiên. Ban đầu chỉ là vài câu chuyện, những lần cùng nhau là điều gì đó. Vậy mà chẳng biết từ lúc nào sự xuất hiện của em trở thành một phần trong một ngày của anhh.' },
+    { category: 'everyday', title: '2.Những cuộc trò chuyện',   text: 'Có những hôm chẳng có gì để kể, vậy mà nói call tới đêm =))' },
+    { category: 'funny',    title: '3.Một thế giới 2 người chơi',       text: 'Anh từng nghĩ chơi game là để giải trí, nhưng từ khi có em, chơi game là để có thời gian bên cạnh người mình iuu ^.^' },
+    { category: 'favorite', title: '4.Những điều nhỏ xíu',      text: 'Hong phải lúc nào niềm vui cũng đến từ những chuyện lớn lao, đơn giản đối với anh chỉ là những câu chúc ngủ ngoan, một tin nhắn hỏi hang,...' },
+    { category: 'little',   title: '5.Những lời nhắc nhở',  text: 'Người nhắc anh ngủ sớm, nhắc anh ăn, nhắc anh hong làm chuyện bậy bạ... làm anh cảm nhận được sự quan tâm rất đặc biệt.' },
+    { category: 'funny',    title: '6.Những điều được chia sẻ',      text: 'Mỗi người đều có một thế giới riêng, những suy nghĩ, sở thích và câu chuyện mà không phải lúc nào cũng kể ra. Anh thích cảm giác khi cả hai có thể chia sẻ những điều đó với nhau một cách tự nhiên. Hiểu thêm một chút về em, anh càng thấy thế giới của em có nhiều điều thú zị' },
+    { category: 'everyday', title: '7.Một cô gái đáng iu',        text: 'Em có những lúc rất dịu dàng, có lúc lại như con cọp, đôi khi còn cứng đầu và thích làm theo ý mình. Có những lúc anh chẳng biết mình phải phản ứng thế nào, nhưng chính những nét ấy đã làm nên em là chính em không nhầm lẫn với một ai khác.' },
+    { category: 'favorite', title: '8.Những lần cùng nhau cố gắng',     text: 'Có những lần cả hai cùng nhau cố gắng để đạt được 1 điều gì đó (VD: lên rank Cao Thủ, hiểu một bài toán), làm anh có cảm giác đồng hành rất to lớn ^.^' },
+    { category: 'little',   title: '9.Góc nhỏ của em',         text: 'Anh dần biết thêm về những thứ em thích, những món đồ khiến em vui và những điều có thể làm em hạnh phúc. Có lẽ sau này nếu nhìn vào một món đồ nào đó anh sẽ chợt nhớ tới em. Một người có thể biến những thứ xung quanh mình thêm ý nghĩa.' },
+    { category: 'everyday', title: '10.Những khoảng khác không cần nói nhiều',         text: 'Có những lúc hai đứa không có chuyện gì để nói, mỗi người tự làm việc riêng của mình, nghỉ ngơi và tận hưởng khoảng thời gian của mình. Nhưng chỉ cần biết người kia vẫn ở đó là đã đủ thân thuộc rồi.' },
+    { category: 'funny',    title: '11.Những lần làm hòa',text: 'Hai đứa không phải lúc nào cũng có những suy nghĩ hay cách nhìn về mọi chuyện. Nhưng điều quan trọng sau những lúc không vui, mình vẫn có thể học cách lắng nghe vè thấu hiểu nhau hơn. Anh mong cả hai sẽ ngày càng biết cách dịu dàng với nhau, kể cả khi có chuyện làm cả hai bất đồng.' },
+    { category: 'favorite', title: '12.Một người để nhớ đến',         text: 'Giữa rất nhiều việc phải làm trong ngày, đôi khi anh vẫn chợt nghĩ xem em đang làm gì, hôm nay có chuyện gì vui, buồn không. Những suy nghĩ ấy chẳng cần lý do gì đặc biệt cả, bởi vì chính em đã trở thành người đặc biệt trong cuộc đời anh.' },
+    { category: 'hidden',   title: '13.Những điều chưa khám phá',        text: 'Vẫn còn rất nhiều điều anh chưa biết về em, những câu chuyện chưa được nghe và nhiều thứ chưa được trải nghiệm. Mong là anh sẽ có cơ hội để hiểu em nhiều hơn bây giờ, cùng em trải qua mọi điều tươi đẹp.' },
+    { category: 'hidden',   title: '14.Bức tranh chưa hoàn thành',        text: 'Nếu cuộc sống chỉ là một bức tranh, có lẽ năm tháng vừa qua chỉ mới là những nét vẽ đầu tiên. Vẫn còn nhiều màu sắc chưa được thêm vào, mới chỉ có màu xanh lá của matcha. Anh mong cả hai sẽ có thêm thật nhiều trải nghiệm để hoàn thiện bức tranh hơn.' },
+    { category: 'hidden',   title: '15."Em bngu chuaa',     text: 'Em ăn gì chưaa' },
   ],
 
   // --- Optional photos --------------------------------------------------
@@ -404,8 +436,9 @@ window.CONFIG = {
   ending: {
     headline: 'FIVE MONTHS, A THOUSAND LITTLE MOMENTS',
     message: [
-      'Thế giới này có rất nhiều nơi để khám phá.',
-      'Cảm ơn em vì đã cùng anh tạo nên một thế giới nhỏ của riêng hai đứa.',
+      'Năm tháng qua hong phải là một khoảng thời gian quá dài, nhưng đủ để một người trở nên thân thuộc và đặc biệt hơn trong cuộc sống của người còn lại.',
+      'Cảm ơn em vì những cuộc trò chuyện, những lời quan tâm, những điều chia sẻ. Đây là cột mốc nhỏ trong hành trình của tụi mình, anh vẫn còn rất nhiều điều muốn cùng em trải qua.',
+      'Yêu em nhìu lắmmmm🤍',
     ],
     signature: '— Anh',
   },
@@ -1745,6 +1778,7 @@ window.CONFIG = {
    * Art.player(ctx, x, y, o) — o: {dir:'down'|'up'|'left'|'right', walk (phase), moving, z (hop height), t, scale, hurt}
    */
   Art.player = function (ctx, x, y, o = {}) {
+    if (o.gender === 'male' && Art.playerMale) return Art.playerMale(ctx, x, y, o);
     const dir = o.dir || 'down', t = o.t || G.time, z = o.z || 0, sc = o.scale || 1, walk = o.walk || 0, mv = o.moving;
     ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
     Art.shadow(ctx, 0, 0, 13 - z * 0.08, 5 - z * 0.03, 0.28 - z * 0.003);
@@ -1905,12 +1939,357 @@ window.CONFIG = {
     ctx.fill(); ctx.stroke();
     ctx.restore();
 
+    if (o.tag) {
+      ctx.scale(flip, 1);
+      Art._playerTag(ctx, 0, hy - 28, o.tag);
+    }
     ctx.restore();
   };
 
-  /* ---------------- Companion (mascot) ---------------- */
+  Art._playerTag = function (ctx, x, y, label) {
+    ctx.save();
+    ctx.font = "800 9.5px 'Fredoka','Nunito',sans-serif";
+    const w = Math.max(26, ctx.measureText(label).width + 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.strokeStyle = '#2a1f4a';
+    ctx.lineWidth = 1.4;
+    Art.roundRect(ctx, x - w / 2, y - 7.5, w, 14, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#2a1f4a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y - 0.2);
+    ctx.restore();
+  };
+
+  /** Floating chat speech bubble drawn above a player's head */
+  Art.chatBubble = function (ctx, x, y, text, alpha = 1) {
+    if (!text || alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = U.clamp(alpha, 0, 1);
+    ctx.font = "700 11.5px 'Nunito','Fredoka',sans-serif";
+    const maxW = 180;
+    const words = String(text).split(/\s+/);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW && cur) {
+        lines.push(cur);
+        cur = w;
+        if (lines.length >= 3) break;
+      } else {
+        cur = test;
+      }
+    }
+    if (cur && lines.length < 3) lines.push(cur);
+    if (!lines.length) { ctx.restore(); return; }
+
+    let bw = 0;
+    for (const ln of lines) bw = Math.max(bw, ctx.measureText(ln).width);
+    const padX = 11, padY = 6, lineH = 14;
+    const boxW = Math.max(36, bw + padX * 2);
+    const boxH = lines.length * lineH + padY * 2;
+    const bx = x - boxW / 2;
+    const by = y - boxH - 6;
+
+    // Soft shadow
+    ctx.fillStyle = 'rgba(18, 12, 42, 0.22)';
+    Art.roundRect(ctx, bx, by + 2.5, boxW, boxH, 10);
+    ctx.fill();
+
+    // Bubble fill & ink outline
+    ctx.fillStyle = 'rgba(255, 252, 248, 0.96)';
+    ctx.strokeStyle = '#2a1f4a';
+    ctx.lineWidth = 1.8;
+    Art.roundRect(ctx, bx, by, boxW, boxH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Downward pointer tail
+    ctx.beginPath();
+    ctx.moveTo(x - 5, by + boxH - 1);
+    ctx.lineTo(x, by + boxH + 6);
+    ctx.lineTo(x + 5, by + boxH - 1);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 252, 248, 0.96)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, by + boxH);
+    ctx.lineTo(x, by + boxH + 6);
+    ctx.lineTo(x + 5, by + boxH);
+    ctx.stroke();
+
+    // Text
+    ctx.fillStyle = '#2a1f4a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((ln, i) => {
+      ctx.fillText(ln, x, by + padY + lineH * (i + 0.5));
+    });
+    ctx.restore();
+  };
+
+  /**
+   * Art.playerMale(ctx, x, y, o) — Chibi Male Model (P1 / Host)
+   * Matches the chibi male head spec (short backhair, bangs + side tufts, ahoge,
+   * tilted sky-blue baseball cap with yellow button, white collar + crimson tie)
+   * with a custom sky-blue cozy traveler jacket outfit.
+   */
+  Art.playerMale = function (ctx, x, y, o = {}) {
+    const dir = o.dir || 'down', t = o.t || G.time, z = o.z || 0, sc = o.scale || 1, walk = o.walk || 0, mv = o.moving;
+    ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+    Art.shadow(ctx, 0, 0, 13 - z * 0.08, 5 - z * 0.03, 0.28 - z * 0.003);
+    const bob = mv ? Math.abs(Math.sin(walk)) * -2.2 : Math.sin(t * 2.2) * 0.6;
+    ctx.translate(0, -z + bob);
+    if (o.hurt && Math.floor(t * 20) % 2) ctx.globalAlpha = 0.45;
+    const side = dir === 'left' || dir === 'right', flip = dir === 'left' ? -1 : 1;
+    ctx.scale(flip, 1);
+    const sw = mv ? Math.sin(walk) : 0;
+    const hy = -38;
+    const ink = '#2a1f4a';
+
+    // .player.male .cb-backhair (short neat rounded back hair behind upper head)
+    if (dir !== 'up') {
+      ctx.fillStyle = ink;
+      const bx = side ? -14.8 : -14.2;
+      const bw = side ? 26.8 : 28.4;
+      Art.roundRect(ctx, bx, hy - 8.5, bw, 13.5, 6.8);
+      ctx.fill();
+    }
+
+    // Boots / shoes (dark navy traveler boots)
+    ctx.fillStyle = '#26324d';
+    if (side) {
+      ctx.beginPath(); ctx.ellipse(-3 + sw * 4, -3, 4.3, 3.3, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(3 - sw * 4, -3, 4.3, 3.3, 0, 0, TAU); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.ellipse(-4.5, -3 + (sw > 0 ? -sw * 2 : 0), 4.1, 3.3, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(4.5, -3 + (sw < 0 ? sw * 2 : 0), 4.1, 3.3, 0, 0, TAU); ctx.fill();
+    }
+    // Navy trousers peek
+    ctx.fillStyle = '#2e4166';
+    Art.roundRect(ctx, -8.5, -9.5, 17, 6.2, 2.5);
+    ctx.fill();
+
+    // Backpack (visible from up / side)
+    if (dir === 'up' || side) {
+      ctx.fillStyle = '#d69c49'; Art.roundRect(ctx, side ? -12 : -8, -24, side ? 8 : 16, 15, 4); ctx.fill();
+      ctx.fillStyle = '#b57b30'; Art.roundRect(ctx, side ? -12 : -8, -24, side ? 8 : 16, 5, 3); ctx.fill();
+    }
+
+    // Custom sky-blue layered traveler jacket (--c-primary: #4facfe, --c-secondary: #70d6ff, --c-accent: #ffe066)
+    const bodyG = ctx.createLinearGradient(0, -26, 0, -6);
+    bodyG.addColorStop(0, '#5bb8ff'); bodyG.addColorStop(1, '#3179d6');
+    ctx.fillStyle = bodyG;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.9;
+    Art.roundRect(ctx, -10.5, -25.5, 21, 19.5, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Jacket hem warm-gold trim & center zip / pockets
+    ctx.strokeStyle = '#ffe066';
+    ctx.lineWidth = 1.45;
+    ctx.beginPath(); ctx.moveTo(-9.2, -7.2); ctx.lineTo(9.2, -7.2); ctx.stroke();
+    if (dir === 'down') {
+      // Subtle jacket lapel lines & gold buttons
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-6.8, -11.5); ctx.lineTo(-3.4, -11.5); ctx.moveTo(3.4, -11.5); ctx.lineTo(6.8, -11.5); ctx.stroke();
+      // White shirt collar (cb-collar)
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-5.2, -25.5);
+      ctx.lineTo(5.2, -25.5);
+      ctx.lineTo(4.2, -20.8);
+      ctx.quadraticCurveTo(0, -19.2, -4.2, -20.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Crimson tie (cb-tie: #ff4d6d)
+      ctx.fillStyle = '#ff4d6d';
+      ctx.beginPath();
+      ctx.moveTo(-2.1, -22.2);
+      ctx.lineTo(2.1, -22.2);
+      ctx.lineTo(2.4, -14.8);
+      ctx.lineTo(0, -12.6);
+      ctx.lineTo(-2.4, -14.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Sleeves / arms
+    ctx.fillStyle = '#4facfe';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.5;
+    if (side) {
+      ctx.beginPath(); ctx.ellipse(1 - sw * 4, -14.5, 3.3, 5.8, sw * 0.5, 0, TAU); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.ellipse(-11.2, -14.5 + sw * 1.5, 3.0, 5.8, 0.18, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(11.2, -14.5 - sw * 1.5, 3.0, 5.8, -0.18, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+
+    // --- Chibi Male Head (cb-head, cb-hair + tufts, cb-ahoge, acc-cap) ---
+    ctx.fillStyle = '#ffe6d5';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.3;
+    Art.roundRect(ctx, -13, hy - 13, 26, 26, 11.7);
+    ctx.fill();
+    ctx.stroke();
+
+    if (dir === 'up') {
+      // Back view: neat short male hair
+      ctx.fillStyle = ink;
+      Art.roundRect(ctx, -14.6, hy - 14.8, 29.2, 23.5, 12.5);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.09)';
+      ctx.beginPath(); ctx.ellipse(-4, hy - 8, 5, 2.2, -0.25, 0, TAU); ctx.fill();
+    } else {
+      // Face (eyes, blush, smile)
+      const blink = (t % 3.9) < 0.12;
+      const ex = side ? [4.6] : [-5.3, 5.3];
+      const ey = hy + 1.5;
+      for (const exx of ex) {
+        if (blink) {
+          ctx.strokeStyle = ink; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(exx - 2.1, ey + 0.5); ctx.lineTo(exx + 2.1, ey + 0.5); ctx.stroke();
+        } else {
+          ctx.fillStyle = ink;
+          ctx.beginPath(); ctx.ellipse(exx, ey, 1.9, 3.1, 0, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(exx - 0.55, ey - 1.25, 0.85, 0, TAU); ctx.fill();
+        }
+      }
+      // Blush (#ff7ca8, opacity 0.55)
+      ctx.save();
+      ctx.globalAlpha *= 0.55;
+      ctx.fillStyle = '#ff7ca8';
+      if (side) {
+        ctx.beginPath(); ctx.ellipse(2.8, hy + 4.9, 2.3, 1.4, 0, 0, TAU); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.ellipse(-8.4, hy + 4.9, 2.3, 1.4, 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(8.4, hy + 4.9, 2.3, 1.4, 0, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+      // Smile
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.arc(side ? 6.4 : 0, hy + 6.3, 2.8, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+
+      // .player.male .cb-hair (shorter neat dome + two angled side tufts)
+      ctx.fillStyle = ink;
+      const hx = side ? -14.6 : -14.8;
+      const hw = side ? 28.4 : 29.6;
+      const ht = hy - 15.2;
+      const hb = hy - 3.8;
+      ctx.beginPath();
+      ctx.moveTo(hx, hb);
+      ctx.lineTo(hx, ht + 11);
+      ctx.quadraticCurveTo(hx, ht, hx + 11, ht);
+      ctx.lineTo(hx + hw - 11, ht);
+      ctx.quadraticCurveTo(hx + hw, ht, hx + hw, ht + 11);
+      ctx.lineTo(hx + hw, hb);
+      ctx.closePath();
+      ctx.fill();
+
+      // Left & right sculpted male bangs tufts (::before & ::after)
+      ctx.save();
+      ctx.translate(hx + 7.2, hb + 1.2);
+      ctx.rotate(-0.14);
+      ctx.beginPath();
+      ctx.moveTo(-5.2, -2.5);
+      ctx.lineTo(5.0, -2.5);
+      ctx.quadraticCurveTo(4.2, 3.6, -2.6, 3.2);
+      ctx.quadraticCurveTo(-5.2, 2.4, -5.2, -2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(hx + hw - 7.6, hb + 0.9);
+      ctx.rotate(0.14);
+      ctx.beginPath();
+      ctx.moveTo(-5.4, -2.5);
+      ctx.lineTo(5.2, -2.5);
+      ctx.quadraticCurveTo(5.2, 2.4, 2.4, 3.0);
+      ctx.quadraticCurveTo(-4.4, 3.4, -5.4, -2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // .cb-ahoge (cute curved cowlick strand on top)
+    ctx.save();
+    ctx.translate(side ? 0.5 : 1.5, hy - 14.5);
+    ctx.rotate(0.24);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 1);
+    ctx.quadraticCurveTo(-1.5, -5.5, 5.2, -5.8);
+    ctx.stroke();
+    ctx.restore();
+
+    // .acc-cap (Tilted sky-blue baseball cap on upper-left of head)
+    ctx.save();
+    ctx.translate(side ? -2.0 : -5.5, hy - 13.8);
+    ctx.rotate(-0.18);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.75;
+    ctx.lineJoin = 'round';
+    // Visor / brim pointing left (--c-primary: #4facfe)
+    ctx.fillStyle = '#4facfe';
+    Art.roundRect(ctx, -11.8, 0.2, 12.2, 4.2, 2.1);
+    ctx.fill();
+    ctx.stroke();
+    // Cap dome (--c-secondary: #70d6ff + white inner shine)
+    ctx.fillStyle = '#70d6ff';
+    ctx.beginPath();
+    ctx.moveTo(-8.8, 2.6);
+    ctx.bezierCurveTo(-8.8, -5.6, -3.5, -7.2, 1.5, -7.0);
+    ctx.bezierCurveTo(6.8, -6.8, 9.2, -3.0, 9.0, 2.6);
+    ctx.closePath();
+    ctx.fill();
+    // Inner top shine
+    ctx.fillStyle = 'rgba(255,255,255,0.48)';
+    ctx.beginPath();
+    ctx.ellipse(0, -4.3, 5.6, 1.5, 0, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-8.8, 2.6);
+    ctx.bezierCurveTo(-8.8, -5.6, -3.5, -7.2, 1.5, -7.0);
+    ctx.bezierCurveTo(6.8, -6.8, 9.2, -3.0, 9.0, 2.6);
+    ctx.closePath();
+    ctx.stroke();
+    // Yellow accent button (--c-accent: #ffe066)
+    ctx.fillStyle = '#ffe066';
+    ctx.lineWidth = 1.45;
+    ctx.beginPath();
+    ctx.arc(3.2, -1.6, 2.3, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    if (o.tag) {
+      ctx.scale(flip, 1);
+      Art._playerTag(ctx, 0, hy - 29, o.tag);
+    }
+    ctx.restore();
+  };
+
+  /* ---------------- Companion (mascot — Cúnn) ---------------- */
   /**
    * Art.companion(ctx, x, y, o) — (x,y) is the body centre.
+   * Model: Cúnn (white chibi puppy with black floppy ears, yellow smiley cap,
+   * round yellow glasses, yellow shirt + sky-blue denim overalls, toy hammer / heart).
    * o: {state, t, face (-1|1), scale, accessory, ground (bool: sitting on ground), alpha}
    * states: idle walk run jump happy sad sleep surprised excited victory scared curious comfort
    */
@@ -1918,87 +2297,353 @@ window.CONFIG = {
     const st = o.state || 'idle', t = o.t == null ? G.time : o.t, face = o.face || 1, sc = o.scale || 1;
     ctx.save(); ctx.translate(x, y); ctx.scale(sc * face, sc);
     if (o.alpha != null) ctx.globalAlpha = o.alpha;
-    let squashX = 1, squashY = 1, tilt = 0, wingSpeed = 9, wingAmp = 0.5, earDrop = 0, tremble = 0;
+
+    let squashX = 1, squashY = 1, tilt = 0, earDrop = 0, tremble = 0, wagSpeed = 7, bobY = 0;
     switch (st) {
-      case 'walk': tilt = 0.12; wingSpeed = 14; break;
-      case 'run': tilt = 0.25; wingSpeed = 22; wingAmp = 0.7; break;
-      case 'jump': { const k = Math.sin(t * 10); squashX = 1 - k * 0.12; squashY = 1 + k * 0.15; wingSpeed = 20; } break;
-      case 'happy': { const k = Math.abs(Math.sin(t * 8)); ctx.translate(0, -k * 6); squashY = 1 + k * 0.06; wingSpeed = 16; } break;
-      case 'excited': { const k = Math.abs(Math.sin(t * 13)); ctx.translate(0, -k * 8); squashX = 1 + (1 - k) * 0.08; squashY = 1 - (1 - k) * 0.06; wingSpeed = 26; wingAmp = 0.75; } break;
-      case 'victory': { ctx.translate(0, -Math.abs(Math.sin(t * 5)) * 10); tilt = Math.sin(t * 5) * 0.3; wingSpeed = 24; wingAmp = 0.8; } break;
-      case 'sad': earDrop = 0.6; wingSpeed = 3; wingAmp = 0.2; ctx.translate(0, 3); break;
-      case 'scared': earDrop = 0.9; tremble = 1.2; wingSpeed = 30; wingAmp = 0.3; break;
-      case 'sleep': wingSpeed = 1; wingAmp = 0.1; squashY = 0.9 + Math.sin(t * 1.6) * 0.03; squashX = 1.08; earDrop = 0.3; break;
-      case 'surprised': squashY = 1.1; squashX = 0.93; wingSpeed = 20; break;
-      case 'curious': tilt = Math.sin(t * 1.5) * 0.25 + 0.2; break;
-      case 'comfort': tilt = -0.2; wingSpeed = 6; break;
+      case 'walk': tilt = Math.sin(t * 10) * 0.08; bobY = -Math.abs(Math.sin(t * 10)) * 1.6; wagSpeed = 12; break;
+      case 'run': tilt = 0.12 + Math.sin(t * 15) * 0.08; bobY = -Math.abs(Math.sin(t * 15)) * 2.4; wagSpeed = 18; break;
+      case 'jump': { const k = Math.sin(t * 10); squashX = 1 - k * 0.1; squashY = 1 + k * 0.12; wagSpeed = 16; } break;
+      case 'happy': { const k = Math.abs(Math.sin(t * 7)); bobY = -k * 3.5; squashY = 1 + k * 0.05; wagSpeed = 16; } break;
+      case 'excited': { const k = Math.abs(Math.sin(t * 12)); bobY = -k * 4.5; squashX = 1 + (1 - k) * 0.06; squashY = 1 - (1 - k) * 0.05; wagSpeed = 22; } break;
+      case 'victory': { bobY = -Math.abs(Math.sin(t * 6)) * 5.0; tilt = Math.sin(t * 6) * 0.14; wagSpeed = 22; } break;
+      case 'sad': earDrop = 0.55; bobY = 0.8; wagSpeed = 2; break;
+      case 'scared': earDrop = 0.75; tremble = 1.1; wagSpeed = 24; break;
+      case 'sleep': squashY = 0.92 + Math.sin(t * 1.6) * 0.025; squashX = 1.06; bobY = 1.4; earDrop = 0.28; wagSpeed = 1.5; break;
+      case 'surprised': squashY = 1.09; squashX = 0.94; wagSpeed = 14; break;
+      case 'curious': tilt = Math.sin(t * 1.8) * 0.14 + 0.1; wagSpeed = 10; break;
+      case 'comfort': tilt = -0.08; squashY = 1 + Math.sin(t * 2.6) * 0.02; wagSpeed = 8; break;
+      default: squashY = 1 + Math.sin(t * 2.4) * 0.018; break;
     }
-    if (tremble) ctx.translate(Math.sin(t * 60) * tremble, 0);
-    ctx.rotate(tilt); ctx.scale(squashX, squashY);
-    const flap = Math.sin(t * wingSpeed) * wingAmp;
-    // tail (curl with star tip)
-    ctx.strokeStyle = '#e9dcff'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    const tw = Math.sin(t * 3) * 3;
-    ctx.beginPath(); ctx.moveTo(-8, 4); ctx.bezierCurveTo(-18, 6, -22, -4 + tw, -16, -10 + tw); ctx.stroke();
-    Art.glow(ctx, -16, -11 + tw, 10, '#ffd36b', 0.55);
-    ctx.fillStyle = '#ffd36b'; Art.starPath(ctx, -16, -11 + tw, 4.6, 2, 5, t * 1.5); ctx.fill();
-    // wings (translucent)
-    ctx.save(); ctx.globalAlpha *= 0.75;
-    for (const side of [-1, 1]) {
-      ctx.save(); ctx.translate(side * 3, -6); ctx.rotate(side * (-0.5 - flap));
-      const wg = ctx.createLinearGradient(0, 0, side * 16, -12);
-      wg.addColorStop(0, 'rgba(190,240,255,0.95)'); wg.addColorStop(1, 'rgba(220,190,255,0.6)');
-      ctx.fillStyle = wg; ctx.beginPath(); ctx.ellipse(side * 9, -5, 10, 5.5, side * -0.5, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(side * 6, 1, 6, 3.5, side * 0.3, 0, TAU); ctx.fill();
-      ctx.restore();
-    }
+    if (tremble) ctx.translate(Math.sin(t * 58) * tremble, 0);
+    ctx.translate(0, bobY);
+    ctx.rotate(tilt);
+    ctx.scale(squashX, squashY);
+
+    const INK = '#1a1819';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // 1. Tiny black wagging tail (peeking on right hip)
+    ctx.save();
+    ctx.translate(7.5, 9.2);
+    ctx.rotate(Math.sin(t * wagSpeed) * 0.32);
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.ellipse(2.0, -0.2, 2.7, 2.0, -0.35, 0, TAU);
+    ctx.fill();
     ctx.restore();
-    // ears
-    const earA = -0.25 + earDrop * 0.9 + (st === 'surprised' ? -0.2 : 0);
-    for (const side of [-1, 1]) {
-      ctx.save(); ctx.translate(side * 6.5, -8); ctx.rotate(side * (earA + 0.1 * Math.sin(t * 2 + side)));
-      ctx.fillStyle = '#efe4ff'; ctx.beginPath(); ctx.moveTo(-4.5, 2); ctx.quadraticCurveTo(-1, -14, 1.5, -13); ctx.quadraticCurveTo(4.5, -4, 4.5, 2); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ffb3d1'; ctx.beginPath(); ctx.moveTo(-2.2, 0.5); ctx.quadraticCurveTo(-0.5, -9, 1.2, -9); ctx.quadraticCurveTo(2.6, -3, 2.4, 0.5); ctx.closePath(); ctx.fill();
+
+    // 2. Chubby white feet with thick dark outline
+    const step = (st === 'walk' || st === 'run') ? Math.sin(t * (st === 'run' ? 15 : 10)) * 1.6 : 0;
+    for (const s of [-1, 1]) {
+      const fy = 12.2 + (s < 0 ? step * 0.5 : -step * 0.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.ellipse(s * 3.8, fy, 4.1, 2.3, 0, 0, TAU);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 3. Yellow t-shirt sleeves (peeking at shoulders)
+    for (const s of [-1, 1]) {
+      ctx.fillStyle = '#ffd966';
+      ctx.strokeStyle = '#d9a438';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(s < 0 ? -8.4 : 4.8, 3.4, 3.6, 5.2, 1.6) : Art.roundRect(ctx, s < 0 ? -8.4 : 4.8, 3.4, 3.6, 5.2, 1.6);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 4. Sky-blue denim overalls
+    ctx.fillStyle = '#6bb6db';
+    ctx.strokeStyle = '#3d8cb8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-6.6, 3.4);
+    ctx.lineTo(6.6, 3.4);
+    ctx.lineTo(8.9, 11.4);
+    ctx.quadraticCurveTo(4.6, 12.6, 0.7, 11.5);
+    ctx.lineTo(0, 10.3);
+    ctx.lineTo(-0.7, 11.5);
+    ctx.quadraticCurveTo(-4.6, 12.6, -8.9, 11.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Overalls pocket + dashed stitching
+    ctx.save();
+    ctx.strokeStyle = '#3d8cb8';
+    ctx.lineWidth = 1.1;
+    ctx.setLineDash([1.6, 1.5]);
+    ctx.beginPath();
+    ctx.arc(0, 6.2, 3.1, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-6.3, 7.6); ctx.lineTo(-7.1, 10.5);
+    ctx.moveTo(6.3, 7.6); ctx.lineTo(7.1, 10.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Yellow overall strap buttons
+    ctx.fillStyle = '#f5cc5c';
+    ctx.beginPath();
+    ctx.arc(-4.6, 4.7, 1.15, 0, TAU);
+    ctx.arc(4.6, 4.7, 1.15, 0, TAU);
+    ctx.fill();
+
+    // 5. Big floppy jet-black dog ears
+    const earFlop = Math.sin(t * 3.2) * 0.05 + earDrop * 0.35;
+    for (const s of [-1, 1]) {
+      ctx.save();
+      ctx.translate(s * 7.8, -10.2);
+      ctx.rotate(s * (0.16 + earFlop));
+      ctx.fillStyle = '#181718';
+      ctx.beginPath();
+      ctx.moveTo(0, -1.2);
+      ctx.quadraticCurveTo(s * 5.8, -1.6, s * 7.8, 0.4);
+      ctx.quadraticCurveTo(s * 9.0, 3.6, s * 7.2, 7.4);
+      ctx.quadraticCurveTo(s * 4.8, 9.6, s * 1.4, 7.8);
+      ctx.quadraticCurveTo(-s * 0.5, 4.5, 0, -1.2);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
-    // body
-    const bg = ctx.createRadialGradient(-3, -4, 2, 0, 0, 13);
-    bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.6, '#f1e8ff'); bg.addColorStop(1, '#cbb6ff');
-    ctx.fillStyle = bg; ctx.beginPath(); ctx.ellipse(0, 0, 12, 11, 0, 0, TAU); ctx.fill();
-    // cheek fluff
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-9, 4, 3.5, 0, TAU); ctx.arc(9, 4, 3.5, 0, TAU); ctx.fill();
-    // belly glow mark
-    ctx.fillStyle = 'rgba(255,211,107,0.6)'; Art.starPath(ctx, 0, 7, 2.2, 1, 5); ctx.fill();
-    // face
-    const blink = (t % 4.3) < 0.13;
-    ctx.fillStyle = '#2a1f4a'; ctx.strokeStyle = '#2a1f4a'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-    const eyeY = -1.5, ex = 4.6;
-    if (st === 'sleep' || (blink && !['surprised', 'scared', 'excited'].includes(st))) {
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * ex, eyeY, 2.2, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
-    } else if (st === 'happy' || st === 'victory' || st === 'comfort') {
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * ex, eyeY + 1.2, 2.4, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke(); }
-    } else if (st === 'excited') {
-      for (const s of [-1, 1]) { ctx.fillStyle = '#2a1f4a'; ctx.beginPath(); ctx.ellipse(s * ex, eyeY, 3, 3.6, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#ffd36b'; Art.starPath(ctx, s * ex, eyeY, 2.4, 1, 5, t * 3); ctx.fill(); }
-    } else {
-      const big = st === 'surprised' || st === 'scared' ? 1.25 : 1;
+
+    // 6. Chubby white pear-shaped puppy head with thick charcoal outline
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    ctx.moveTo(0, -12.6);
+    ctx.bezierCurveTo(6.4, -12.6, 9.0, -8.8, 9.5, -3.5);
+    ctx.bezierCurveTo(11.3, -1.8, 11.4, 2.2, 8.6, 3.8);
+    ctx.bezierCurveTo(5.6, 5.2, -5.6, 5.2, -8.6, 3.8);
+    ctx.bezierCurveTo(-11.4, 2.2, -11.3, -1.8, -9.5, -3.5);
+    ctx.bezierCurveTo(-9.0, -8.8, -6.4, -12.6, 0, -12.6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 7. Yellow smiley baseball cap perched on top of head
+    ctx.save();
+    ctx.translate(0.4, -12.8);
+    // Cap brim (curving slightly left)
+    ctx.fillStyle = '#f7cf62';
+    ctx.strokeStyle = '#e5b13a';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.ellipse(-2.8, 0.8, 3.8, 1.5, -0.22, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    // Cap dome
+    ctx.fillStyle = '#ffe17d';
+    ctx.beginPath();
+    ctx.moveTo(-4.6, 0.5);
+    ctx.bezierCurveTo(-4.4, -4.2, -1.4, -5.6, 0.8, -5.2);
+    ctx.bezierCurveTo(3.8, -4.6, 5.1, -1.6, 4.4, 0.6);
+    ctx.quadraticCurveTo(0, 1.4, -4.6, 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Top cap button
+    ctx.fillStyle = '#ffe17d';
+    ctx.beginPath();
+    ctx.arc(0.5, -5.4, 1.2, 0, TAU);
+    ctx.fill();
+    // Cute blue smiley face on cap
+    ctx.fillStyle = '#5ea7cf';
+    ctx.strokeStyle = '#5ea7cf';
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.arc(-0.5, -2.5, 0.55, 0, TAU);
+    ctx.arc(1.5, -2.5, 0.55, 0, TAU);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0.5, -2.1, 1.7, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+    ctx.restore();
+
+    // 8. Eyes (behind the yellow round glasses!)
+    const eyeY = -2.2, ex = 4.3;
+    const blink = (t % 4.4) < 0.12;
+    if (st === 'sleep' || (blink && !['excited', 'victory', 'surprised', 'scared'].includes(st))) {
+      ctx.strokeStyle = '#353334';
+      ctx.lineWidth = 1.65;
       for (const s of [-1, 1]) {
-        ctx.fillStyle = '#2a1f4a'; ctx.beginPath(); ctx.ellipse(s * ex, eyeY, 2.8 * big, 3.5 * big, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#7b6ad6'; ctx.beginPath(); ctx.ellipse(s * ex, eyeY + 1.2 * big, 2 * big, 1.6 * big, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s * ex + 1, eyeY - 1.4 * big, (st === 'scared' ? 0.7 : 1.2) * big, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.arc(s * ex - 1, eyeY + 1, 0.55, 0, TAU); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(s * ex, eyeY - 0.3, 1.8, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
       }
-      if (st === 'sad') { ctx.strokeStyle = '#2a1f4a'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * (ex + 3), eyeY - 5); ctx.lineTo(s * (ex - 2), eyeY - 6.5); ctx.stroke(); } ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.ellipse(ex + 1, eyeY + 5 + (t * 6) % 4, 1.2, 1.8, 0, 0, TAU); ctx.fill(); }
+    } else if (st === 'excited' || st === 'victory' || st === 'curious') {
+      // Big dark starry eyes with 4-point white star sparkle (Widgetable screenshot 3!)
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = '#323032';
+        ctx.beginPath();
+        ctx.arc(s * ex, eyeY, 2.35, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        Art.starPath(ctx, s * ex, eyeY, 1.95, 0.72, 4, 0);
+        ctx.fill();
+      }
+    } else if (st === 'surprised' || st === 'scared') {
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = '#323032';
+        ctx.beginPath();
+        ctx.arc(s * ex, eyeY, 2.1, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(s * ex + 0.6, eyeY - 0.7, 0.75, 0, TAU);
+        ctx.fill();
+      }
+    } else if (st === 'sad') {
+      ctx.strokeStyle = '#353334';
+      ctx.lineWidth = 1.5;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(s * ex, eyeY + 0.3, 1.6, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#8ad8ff';
+      ctx.beginPath();
+      ctx.ellipse(ex + 1.1, eyeY + 3.0 + (t * 4) % 2.2, 0.9, 1.3, 0, 0, TAU);
+      ctx.fill();
+    } else {
+      // Signature cute happy ^ ^ curved eyes (Widgetable screenshots 1, 2, 4, 5!)
+      ctx.strokeStyle = '#353334';
+      ctx.lineWidth = 1.7;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(s * ex, eyeY + 1.0, 1.85, 1.15 * Math.PI, 1.85 * Math.PI);
+        ctx.stroke();
+      }
     }
-    // cheeks
-    ctx.fillStyle = 'rgba(255,140,180,0.55)'; ctx.beginPath(); ctx.ellipse(-7.5, 3, 2.3, 1.4, 0, 0, TAU); ctx.ellipse(7.5, 3, 2.3, 1.4, 0, 0, TAU); ctx.fill();
-    // mouth
-    ctx.strokeStyle = '#2a1f4a'; ctx.lineWidth = 1.2;
-    if (st === 'happy' || st === 'excited' || st === 'victory') { ctx.fillStyle = '#ff6f9f'; ctx.beginPath(); ctx.arc(0, 3, 2.6, 0, Math.PI); ctx.fill(); }
-    else if (st === 'surprised' || st === 'scared') { ctx.fillStyle = '#2a1f4a'; ctx.beginPath(); ctx.ellipse(0, 4, 1.5, 2, 0, 0, TAU); ctx.fill(); }
-    else if (st === 'sad') { ctx.beginPath(); ctx.arc(0, 5.5, 2, 1.15 * Math.PI, 1.85 * Math.PI); ctx.stroke(); }
-    else if (st === 'sleep') { ctx.beginPath(); ctx.arc(0, 3.5, 1, 0, TAU); ctx.stroke(); }
-    else { ctx.beginPath(); ctx.moveTo(-2, 3); ctx.quadraticCurveTo(-1, 4.5, 0, 3); ctx.quadraticCurveTo(1, 4.5, 2, 3); ctx.stroke(); }
-    // accessory
+
+    // 9. Big round yellow-gold glasses
+    ctx.strokeStyle = '#f3c95b';
+    ctx.lineWidth = 1.85;
+    ctx.beginPath();
+    ctx.arc(-ex, eyeY + 0.1, 3.65, 0, TAU);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ex, eyeY + 0.1, 3.65, 0, TAU);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, eyeY + 0.5, 1.1, 1.15 * Math.PI, 1.85 * Math.PI);
+    ctx.stroke();
+
+    // 10. Tiny black puppy nose + mouth
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.ellipse(0, -0.3, 1.25, 0.85, 0, 0, TAU);
+    ctx.fill();
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    if (st === 'excited' || st === 'victory') {
+      // Happy open singing mouth with pink tongue (screenshot 4!)
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.ellipse(0, 1.8, 2.2, 1.45, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = '#e87d7d';
+      ctx.beginPath();
+      ctx.ellipse(0, 2.2, 1.2, 0.7, 0, 0, TAU);
+      ctx.fill();
+    } else if (st === 'surprised' || st === 'scared') {
+      ctx.fillStyle = INK;
+      ctx.beginPath();
+      ctx.ellipse(0, 1.9, 1.2, 1.45, 0, 0, TAU);
+      ctx.fill();
+    } else if (st === 'sad') {
+      ctx.beginPath();
+      ctx.arc(0, 2.7, 1.6, 1.2 * Math.PI, 1.8 * Math.PI);
+      ctx.stroke();
+    } else if (st === 'sleep') {
+      ctx.beginPath();
+      ctx.arc(0, 1.6, 0.9, 0, TAU);
+      ctx.stroke();
+    } else {
+      // Gentle curved smile
+      ctx.beginPath();
+      ctx.arc(0, 0.9, 1.9, 0.18 * Math.PI, 0.82 * Math.PI);
+      ctx.stroke();
+    }
+
+    // 11. Paws + Props (Toy Hammer / Red Heart / Cheering)
+    if (st === 'happy' || st === 'comfort') {
+      // Holding a cute red/coral heart between paws (screenshot 5!)
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(s * 4.2, 6.8, 2.3, 1.6, s * 0.3, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ff5a5f';
+      ctx.strokeStyle = '#c83232';
+      ctx.lineWidth = 1.2;
+      Art.heartPath(ctx, 0, 6.6, 3.6);
+      ctx.fill();
+      ctx.stroke();
+    } else if (st === 'victory' || st === 'excited') {
+      // Joyful cheering paws (screenshot 4!)
+      const cheer = Math.sin(t * 14) * 1.2;
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(s * 4.5, 6.2 - cheer * 0.5, 2.4, 1.7, s * -0.45, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else {
+      // Holding signature toy hammer (screenshots 1, 2, 3!)
+      ctx.save();
+      ctx.translate(0.8, 6.8);
+      ctx.rotate(-0.48 + Math.sin(t * 3.5) * 0.06);
+      // Orange wooden handle
+      ctx.fillStyle = '#f39a4b';
+      ctx.strokeStyle = '#d4782e';
+      ctx.lineWidth = 1.1;
+      Art.roundRect(ctx, -1.3, -1.2, 2.6, 7.2, 1.1);
+      ctx.fill();
+      ctx.stroke();
+      // Silver-grey hammer head
+      ctx.fillStyle = '#cfd5db';
+      ctx.strokeStyle = '#8f98a1';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-3.6, -2.5);
+      ctx.lineTo(1.8, -2.5);
+      ctx.quadraticCurveTo(4.0, -2.2, 4.2, -0.4);
+      ctx.quadraticCurveTo(2.4, -1.0, 1.4, -0.2);
+      ctx.lineTo(-3.6, -0.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Cute white paws cradling the hammer
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(s * 4.2, 6.9, 2.3, 1.65, s * 0.35, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    // Optional shop accessory
     const acc = o.accessory;
     if (acc) Art.accessory(ctx, acc, t);
     ctx.restore();
@@ -2452,6 +3097,7 @@ window.CONFIG = {
     save: '<svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5V3Zm3 2v5h8V5H8Zm2 9a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z" fill="currentColor"/></svg>',
     info: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 10v7M12 7v.5" stroke="#1d1748" stroke-width="2.6" stroke-linecap="round"/></svg>',
     star: '<svg viewBox="0 0 24 24"><path d="m12 2 3 7 7 .6-5.3 4.7L18.3 22 12 18l-6.3 4 1.6-7.7L2 9.6 9 9z" fill="currentColor"/></svg>',
+    chat: '<svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8A2.5 2.5 0 0 1 17.5 16H10l-4.5 3.6c-.5.4-1.2 0-1.2-.6V16H6.5A2.5 2.5 0 0 1 4 13.5v-8Zm4.2 3.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm3.8 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm3.8 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z" fill="currentColor"/></svg>',
   };
   G.SVG = SVG;
 
@@ -2474,11 +3120,17 @@ window.CONFIG = {
               <div class="ctr" data-type="keys"><span class="ico"></span><b>0</b></div>
             </div>
             <div class="hud-buttons">
-              <button class="icon-btn" data-act="map" aria-label="Bản đồ">${SVG.map}</button>
-              <button class="icon-btn" data-act="bag" aria-label="Túi đồ">${SVG.bag}</button>
-              <button class="icon-btn" data-act="pause" aria-label="Tạm dừng">${SVG.pause}</button>
+              <button class="icon-btn" data-act="chat" aria-label="Nhắn tin" title="Nhắn tin ♥">${SVG.chat}</button>
+              <button class="icon-btn" data-act="map" aria-label="Bản đồ" title="Bản đồ">${SVG.map}</button>
+              <button class="icon-btn" data-act="bag" aria-label="Túi đồ" title="Túi đồ">${SVG.bag}</button>
+              <button class="icon-btn" data-act="pause" aria-label="Tạm dừng" title="Tạm dừng">${SVG.pause}</button>
             </div>
           </div>
+        </div>
+        <div id="chat-bar" class="hidden">
+          <input id="chat-input" type="text" maxlength="90" placeholder="Nhắn gì đó cho người ấy... ♥" autocomplete="off" />
+          <button class="btn small primary" id="chat-send">Gửi</button>
+          <button class="icon-btn chat-x" id="chat-close" aria-label="Đóng">${SVG.close}</button>
         </div>
         <div id="mgbar" class="hidden"><div class="mg-title"></div><div class="mg-info"></div><button class="icon-btn" data-act="pause" aria-label="Tạm dừng">${SVG.pause}</button></div>
         <div id="toasts"></div>
@@ -2501,6 +3153,7 @@ window.CONFIG = {
         <div id="save-ico">${SVG.save}</div>`;
       this.hud = $('#hud'); this.mgbar = $('#mgbar'); this.toasts = $('#toasts'); this.banner = $('#banner');
       this.dlg = $('#dialog'); this.touch = $('#touch'); this.modalLayer = $('#modal-layer'); this.flyLayer = $('#fly-layer');
+      this.chatBar = $('#chat-bar'); this.chatInput = $('#chat-input');
       // HUD icons
       this.hud.querySelectorAll('.ctr').forEach((c) => c.querySelector('.ico').appendChild(Art.iconCanvas(c.dataset.type, 22)));
       root.addEventListener('click', (e) => {
@@ -2508,8 +3161,22 @@ window.CONFIG = {
         G.audio.sfx('click');
         const a = b.dataset.act;
         if (a === 'pause') this.pause();
+        else if (a === 'chat') this.toggleChat();
         else if (a === 'map') this.openMap();
         else if (a === 'bag') this.openBag();
+      });
+      // Chat bar handlers
+      const submitChat = () => {
+        const txt = (this.chatInput.value || '').trim();
+        this.chatInput.value = '';
+        this.closeChat();
+        if (txt) this.sendChat(txt);
+      };
+      $('#chat-send').addEventListener('click', submitChat);
+      $('#chat-close').addEventListener('click', () => { G.audio.sfx('click'); this.closeChat(); });
+      this.chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); submitChat(); }
+        else if (e.key === 'Escape') { e.preventDefault(); this.closeChat(); }
       });
       // generic button sound/hover feedback
       root.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse' && e.target.closest('button')) G.audio.sfx('hover', { gap: 0.08 }); });
@@ -2518,11 +3185,45 @@ window.CONFIG = {
       $('#rotate-hint button').addEventListener('click', () => { $('#rotate-hint').classList.add('hidden'); this._rotateDismissed = true; });
       document.addEventListener('visibilitychange', () => { if (document.hidden && this.canPause()) this.pause(); });
     },
+    toggleChat() {
+      if (!this.chatBar) return;
+      if (this.chatBar.classList.contains('hidden')) this.openChat();
+      else this.closeChat();
+    },
+    openChat() {
+      if (!this.chatBar) return;
+      this.chatBar.classList.remove('hidden');
+      G.input.clear();
+      setTimeout(() => { if (this.chatInput) this.chatInput.focus(); }, 20);
+    },
+    closeChat() {
+      if (!this.chatBar) return;
+      this.chatBar.classList.add('hidden');
+      if (this.chatInput) this.chatInput.blur();
+    },
+    sendChat(text) {
+      const clean = String(text || '').trim().slice(0, 90);
+      if (!clean) return;
+      G.audio.sfx('sparkle', { vol: 0.45 });
+      const s = G.scenes && G.scenes.top;
+      if (s && s.sceneName === 'world' && s.player) {
+        s.player.chatText = clean;
+        s.player.chatTimer = 6.0;
+      } else {
+        const who = (G.coop && G.coop.localGender === 'male')
+          ? ((window.CONFIG && CONFIG.senderName) || 'Anh')
+          : ((window.CONFIG && CONFIG.playerName) || 'Tuyến');
+        this.toast(who + ': ' + clean, { time: 3800 });
+      }
+      if (G.coop && G.coop.connected) {
+        G.coop.send({ t: 'chat', text: clean, g: G.coop.localGender });
+      }
+    },
     fmt(text) {
       const C = window.CONFIG || {};
       return String(text == null ? '' : text)
         .replace(/\{player\}/g, C.playerName || 'Tuyến').replace(/\{sender\}/g, C.senderName || 'anh')
-        .replace(/\{companion\}/g, C.companionName || 'Lumi').replace(/\{pet\}/g, C.petName || C.companionName || 'Lumi');
+        .replace(/\{companion\}/g, C.companionName || 'Cúnn').replace(/\{pet\}/g, C.petName || C.companionName || 'Cúnn');
     },
 
     /* ======================= per-frame ======================= */
@@ -2723,7 +3424,7 @@ window.CONFIG = {
       g.addColorStop(0, '#5a47b0'); g.addColorStop(1, '#241a56'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
       if (!p) return;
       if (typeof p === 'function') p(ctx, w, h, t, talking);
-      else if (p === 'companion') Art.companion(ctx, w / 2, h * 0.55, { state: d.line.mood || (talking ? 'happy' : 'idle'), t, scale: w / 34, accessory: G.state.companion.accessory });
+      else if (p === 'companion') Art.companion(ctx, w / 2, h * 0.59, { state: d.line.mood || (talking ? 'happy' : 'idle'), t, scale: w / 39, accessory: G.state.companion.accessory });
       else if (p === 'player') Art.player(ctx, w / 2, h * 1.18, { dir: 'down', t, scale: w / 34 });
       else if (typeof p === 'object') Art.critter(ctx, w / 2, h * (p.kind === 'sprite' ? 0.95 : 1.12), Object.assign({ scale: w / 36, t, talk: talking }, p));
     },
@@ -3066,7 +3767,7 @@ window.CONFIG = {
         Art.companion(ctx, w / 2, h * 0.58, { state: win ? (r.first ? 'victory' : 'happy') : 'comfort', t, scale: 2.2, accessory: G.state.companion.accessory });
         if (!win) Art.bubbleIcon(ctx, w / 2 + 26, h * 0.2, 'heart', t);
       });
-      const comp = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+      const comp = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
       const consoling = ['"Không sao đâu nè! Tụi mình thử lại cùng nhau nhé."', '"Suýt nữa là được rồi đó! Cậu làm được mà."', '"Hít thở sâu một nhịp... mình thử lại thêm lần nữa nha?"', '"Cứ từ từ thôi — mình luôn tin ở cậu!"'];
       body.appendChild(el('div', 'mg-r-title', win ? (r.title || 'Giỏi quá đi mất!') : (r.title || 'Suýt chút nữa thôi...')));
       if (r.text) body.appendChild(el('p', 'mg-r-text', U.escape(this.fmt(r.text))));
@@ -3347,7 +4048,11 @@ window.CONFIG = {
       }
     }
     render(ctx, t = G.time) {
-      Art.player(ctx, this.x, this.y, { dir: this.dir, walk: this.walk, moving: this.moving, z: this.z, t, hurt: this.hurtTimer > 0 });
+      const gender = (G.coop && G.coop.localGender) || 'female';
+      const tag = (G.coop && G.coop.connected)
+        ? (gender === 'male' ? ((window.CONFIG && CONFIG.senderName) || 'Anh') : ((window.CONFIG && CONFIG.playerName) || 'Tuyến'))
+        : null;
+      Art.player(ctx, this.x, this.y, { dir: this.dir, walk: this.walk, moving: this.moving, z: this.z, t, hurt: this.hurtTimer > 0, gender, tag });
     }
   }
   G.Player = Player;
@@ -3357,7 +4062,7 @@ window.CONFIG = {
   /* ------------------------------------------------------------------ */
   class Companion {
     constructor(x, y) {
-      this.x = x; this.y = y - 28;
+      this.x = x; this.y = y - 14;
       this.groundY = y;
       this.vx = 0; this.vy = 0;
       this.face = 1;
@@ -3379,7 +4084,7 @@ window.CONFIG = {
       if (ex && !ex.includes(state)) ex.push(state);
     }
     inspect(x, y, state = 'curious', dur = 1.6, bubble = '!') {
-      this.poi = { x, y: y - 26, groundY: y, state, timer: dur };
+      this.poi = { x, y: y - 14, groundY: y, state, timer: dur };
       if (bubble) { this.bubble = bubble; this.bubbleTimer = dur; }
     }
     pet(ps) {
@@ -3398,15 +4103,15 @@ window.CONFIG = {
         G.inv.addItem('lumi_feather', 1);
         G.inv.add('crystals', 12, G.scenes.top && G.scenes.top.cam ? G.scenes.top.cam.worldToScreen(this.x, this.y) : undefined);
         if (ps) G.FX.burst(ps, this.x, this.y, ['#ffd36b', '#ff9ec7', '#9fe8ff'], 32);
-        const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+        const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
         setTimeout(() => {
           G.ui.dialog([
-            { who: cname, portrait: 'companion', mood: 'excited', text: '*chíp chíp!!* {player} thích chơi cùng mình quá chừng luôn!' },
-            { who: cname, portrait: 'companion', mood: 'happy', text: 'Tặng {player} chiếc Lông Vũ Lấp Lánh của mình nè! Mỗi khi có bí mật ẩn giấu ở gần, mình sẽ phát sáng màu xanh ngọc để mách nhỏ cho nhé.' },
+            { who: cname, portrait: 'companion', mood: 'excited', text: '*gâu gâu!!* {player} thích chơi cùng mình quá chừng luôn!' },
+            { who: cname, portrait: 'companion', mood: 'happy', text: 'Tặng {player} chiếc Lông Vũ Lấp Lánh may mắn của mình nè! Mỗi khi có bí mật ẩn giấu ở gần, mình sẽ phát sáng màu xanh ngọc để mách nhỏ cho nhé.' },
           ]);
         }, 450);
       } else if (G.state.companion.pets % 4 === 0 && window.CONFIG && CONFIG.sayings && CONFIG.sayings.length) {
-        const cname = CONFIG.companionName || 'Lumi';
+        const cname = CONFIG.companionName || 'Cúnn';
         G.ui.toast(cname + ': "' + U.pick(CONFIG.sayings) + '"', { time: 2400 });
       }
       G.save.schedule();
@@ -3452,25 +4157,26 @@ window.CONFIG = {
         }
       }
 
-      // Target position
+      // Target position (Cúnn walks on the ground beside Tuyến — does not fly!)
       let tx, ty, gY;
       if (this.poi) {
         this.poi.timer -= dt;
-        tx = this.poi.x; ty = this.poi.y + Math.sin(G.time * 5) * 4; gY = this.poi.groundY;
+        tx = this.poi.x;
+        gY = this.poi.groundY;
+        ty = gY - 14;
         if (this.poi.timer <= 0) this.poi = null;
       } else {
-        const offX = player.dir === 'left' ? 30 : player.dir === 'right' ? -30 : -26;
-        const offY = player.dir === 'up' ? 22 : -10;
-        const sleeping = player.idleTime > 6.2 && !this.moodState;
-        tx = player.x + offX + Math.sin(G.time * 1.4) * (sleeping ? 1 : 5);
+        const offX = player.dir === 'left' ? 32 : player.dir === 'right' ? -32 : -28;
+        const offY = player.dir === 'up' ? 16 : 6;
+        tx = player.x + offX;
         gY = player.y + offY;
-        const hover = sleeping ? 10 : 28 + Math.sin(G.time * 3.1) * 4.5 + (this.hopTimer > 0 ? Math.sin((this.hopTimer / 0.45) * Math.PI) * 18 : 0);
-        ty = gY - hover - player.z * 0.6;
+        const hop = this.hopTimer > 0 ? Math.sin((this.hopTimer / 0.45) * Math.PI) * 18 : 0;
+        ty = gY - 14 - hop;
       }
 
       const dx = tx - this.x, dy = ty - this.y;
       const dist = Math.hypot(dx, dy);
-      const rate = dist > 140 ? 7.5 : 4.6;
+      const rate = dist > 140 ? 7.5 : 5.2;
       const ox = this.x, oy = this.y;
       this.x = U.damp(this.x, tx, rate, dt);
       this.y = U.damp(this.y, ty, rate, dt);
@@ -3484,8 +4190,8 @@ window.CONFIG = {
       if (this.poi) this.state = this.poi.state;
       else if (this.moodState) this.state = this.moodState;
       else if (this.hopTimer > 0) this.state = 'jump';
-      else if (spd > 185) this.state = 'run';
-      else if (spd > 48 || player.moving) this.state = 'walk';
+      else if (spd > 160) this.state = 'run';
+      else if (spd > 28) this.state = 'walk';
       else if (player.idleTime > 6.2) this.state = 'sleep';
       else this.state = 'idle';
 
@@ -3493,24 +4199,28 @@ window.CONFIG = {
         this.react('surprised', 0.65, '!');
       }
 
-      // Magical trail particles
-      if (ps && (spd > 70 || this.radarPulse > 0.2) && Math.random() < (spd > 160 ? 0.55 : 0.22)) {
-        ps.emit(this.x - this.face * 8, this.y + 4, {
-          count: 1,
-          color: this.radarPulse > 0.2 ? '#7ff5ff' : U.pick(['#fff2b8', '#e2d0ff', '#ffc6e3']),
-          speed: [6, 22], life: [0.35, 0.7], size: [1.5, 3], shape: 'star', glow: true,
+      // Cute ground footstep dust when walking + secret-radar glow when near secrets
+      if (ps && this.radarPulse > 0.2 && Math.random() < 0.25) {
+        ps.emit(this.x, this.y, {
+          count: 1, color: '#7ff5ff',
+          speed: [6, 20], life: [0.35, 0.65], size: [1.5, 3], shape: 'star', glow: true,
+        });
+      } else if (ps && spd > 36 && this.hopTimer <= 0 && Math.random() < (spd > 150 ? 0.32 : 0.16)) {
+        ps.emit(this.x - this.face * 4, this.groundY, {
+          count: 1, color: 'rgba(255,245,230,0.48)',
+          speed: [6, 16], angle: -Math.PI / 2, spread: 1.1, life: [0.22, 0.4], size: [1.8, 3.0], endScale: 1.5,
         });
       }
     }
     render(ctx, t = G.time) {
-      Art.shadow(ctx, this.x, this.groundY, 8, 3, 0.18);
+      Art.shadow(ctx, this.x, this.groundY, 10, 3.6, 0.24);
       if (this.radarPulse > 0.1) Art.glow(ctx, this.x, this.y, 28, '#7ff5ff', this.radarPulse * 0.45);
       Art.companion(ctx, this.x, this.y, {
         state: this.state, t, face: this.face, scale: 1,
         accessory: G.state.companion && G.state.companion.accessory,
       });
-      if (this.state === 'sleep') Art.bubbleIcon(ctx, this.x + 10, this.y - 18, 'zzz', t);
-      else if (this.bubble) Art.bubbleIcon(ctx, this.x, this.y - 24, this.bubble, t);
+      if (this.state === 'sleep') Art.bubbleIcon(ctx, this.x + 10, this.y - 20, 'zzz', t);
+      else if (this.bubble) Art.bubbleIcon(ctx, this.x, this.y - 26, this.bubble, t);
     }
   }
   G.Companion = Companion;
@@ -3617,7 +4327,7 @@ window.CONFIG = {
         if (G.inv.keys < 1) {
           G.audio.sfx('error');
           this.companion.inspect(c.x, c.y, 'curious', 1.4, '?');
-          await G.ui.dialog([{ who: CONFIG.companionName || 'Lumi', portrait: 'companion', mood: 'curious', text: c.lockedMsg || 'Chiếc rương này cần Chìa Khóa Bí Mật mới mở được nè! Mình đi tìm thêm quanh đây nhé.' }]);
+          await G.ui.dialog([{ who: CONFIG.companionName || 'Cúnn', portrait: 'companion', mood: 'curious', text: c.lockedMsg || 'Chiếc rương này cần Chìa Khóa Bí Mật mới mở được nè! Mình đi tìm thêm quanh đây nhé.' }]);
           return;
         }
         G.inv.spend('keys', 1);
@@ -3639,6 +4349,9 @@ window.CONFIG = {
     async collectPickup(p) {
       if (p.taken || p.hidden) return;
       p.taken = true;
+      if ((p.kind === 'note' || p.onPick) && G.coop && G.coop.connected && !G.coop._applying) {
+        G.coop.send({ t: 'interact', w: this.worldId, kind: 'pickup', idx: this.pickups.indexOf(p), id: p.id });
+      }
       const scr = this.cam.worldToScreen(p.x, p.y - 12);
       if (p.kind === 'crystal') {
         G.state.picked[p.id] = true;
@@ -3745,27 +4458,49 @@ window.CONFIG = {
       return list;
     }
 
-    _triggerInteract(obj) {
-      if (!obj || G.input.locked) return;
-      G.input.consume('action');
-      this.player.moveTarget = null;
+    _triggerInteract(obj, fromRemote) {
+      if (!obj || (!fromRemote && G.input.locked)) return;
+      if (!fromRemote) {
+        G.input.consume('action');
+        this.player.moveTarget = null;
+      }
       if (this.chests.includes(obj)) {
+        if (!fromRemote && G.coop && G.coop.connected && !G.coop._applying) {
+          G.coop.send({ t: 'interact', w: this.worldId, kind: 'chest', idx: this.chests.indexOf(obj), id: obj.id });
+        }
         this.openChest(obj);
       } else if (this.pickups.includes(obj)) {
+        if (!fromRemote && G.coop && G.coop.connected && !G.coop._applying) {
+          G.coop.send({ t: 'interact', w: this.worldId, kind: 'pickup', idx: this.pickups.indexOf(obj), id: obj.id });
+        }
         this.collectPickup(obj);
       } else if (obj.onInteract) {
+        if (!fromRemote && G.coop && G.coop.connected && !G.coop._applying) {
+          G.coop.send({ t: 'interact', w: this.worldId, kind: 'npc', idx: this.npcs.indexOf(obj), id: obj.id });
+        }
         if (obj.id) G.state.talk[obj.id] = (G.state.talk[obj.id] || 0) + 1;
-        // Face player toward NPC
-        const dx = obj.x - this.player.x, dy = obj.y - this.player.y;
-        if (Math.abs(dx) > Math.abs(dy)) this.player.dir = dx < 0 ? 'left' : 'right';
-        else this.player.dir = dy < 0 ? 'up' : 'down';
+        if (!fromRemote) {
+          // Face player toward NPC
+          const dx = obj.x - this.player.x, dy = obj.y - this.player.y;
+          if (Math.abs(dx) > Math.abs(dy)) this.player.dir = dx < 0 ? 'left' : 'right';
+          else this.player.dir = dy < 0 ? 'up' : 'down';
+        }
         obj.onInteract(this, obj);
       }
     }
 
     update(dt) {
       this.player.update(dt, this.col, this.ps, (x, y) => this.onLand(x, y));
-      this.companion.update(dt, this.player, this);
+      if (this.player.chatTimer > 0) this.player.chatTimer = Math.max(0, this.player.chatTimer - dt);
+      if (this.partner) {
+        this.partner.idleTime = this.partner.moving ? 0 : (this.partner.idleTime || 0) + dt;
+        if (this.partner.chatTimer > 0) this.partner.chatTimer = Math.max(0, this.partner.chatTimer - dt);
+      }
+      // Cúnn always follows the female character (Tuyến)!
+      const followTarget = (G.coop && G.coop.connected && G.coop.localGender === 'male' && this.partner && this.partner.worldId === this.worldId)
+        ? this.partner
+        : this.player;
+      this.companion.update(dt, followTarget, this);
       this.cam.follow(this.player.x, this.player.y - 34, dt, 6.5);
       this.cam.update(dt);
 
@@ -3790,7 +4525,7 @@ window.CONFIG = {
         const d = U.dist(this.player.x, this.player.y, obj.x, obj.y);
         if (d < r && d < bestD) { best = obj; bestD = d; }
       }
-      // Also allow petting Lumi with E if standing still right next to Lumi and nothing else is near
+      // Also allow petting Cúnn with E if standing still right next to Cúnn and nothing else is near
       this.nearest = best;
       const actLabel = best ? (best.label || (this.chests.includes(best) ? 'Mở' : this.pickups.includes(best) ? 'Nhặt' : 'Trò chuyện')) : null;
       G.ui.setActionLabel(actLabel);
@@ -3805,6 +4540,9 @@ window.CONFIG = {
         if (tr.once && tr.fired) continue;
         if (U.dist(this.player.x, this.player.y, tr.x, tr.y) < tr.r) {
           tr.fired = true;
+          if (G.coop && G.coop.connected && !G.coop._applying) {
+            G.coop.send({ t: 'interact', w: this.worldId, kind: 'trigger', idx: this.triggers.indexOf(tr) });
+          }
           tr.onEnter(this, tr);
         }
       }
@@ -3877,6 +4615,19 @@ window.CONFIG = {
         });
       }
       drawables.push({ y: this.player.y, fn: () => this.player.render(ctx, t) });
+      if (G.coop && G.coop.connected && this.partner && this.partner.worldId === this.worldId) {
+        const pr = this.partner;
+        const pTag = pr.gender === 'male'
+          ? ((window.CONFIG && CONFIG.senderName) || 'Anh')
+          : ((window.CONFIG && CONFIG.playerName) || 'Tuyến');
+        drawables.push({
+          y: pr.y,
+          fn: () => Art.player(ctx, pr.x, pr.y, {
+            dir: pr.dir || 'down', walk: pr.walk || 0, moving: !!pr.moving,
+            z: pr.z || 0, t, gender: pr.gender || 'female', tag: pTag,
+          }),
+        });
+      }
       drawables.push({ y: this.companion.groundY + 2, fn: () => this.companion.render(ctx, t) });
 
       drawables.sort((a, b) => a.y - b.y);
@@ -3890,6 +4641,17 @@ window.CONFIG = {
         const n = this.nearest;
         const lbl = n.label || (this.chests.includes(n) ? (n.reqKey ? 'Mở khóa' : 'Mở') : this.pickups.includes(n) ? 'Nhặt' : 'Trò chuyện');
         Art.prompt(ctx, n.x, n.y - (n.promptH || 56), lbl, t);
+      }
+
+      // Floating chat bubbles above sender's head
+      const chatOffY = (G.coop && G.coop.connected) ? 80 : 66;
+      if (this.player && this.player.chatTimer > 0 && this.player.chatText) {
+        const al = Math.min(1, this.player.chatTimer / 0.7);
+        Art.chatBubble(ctx, this.player.x, this.player.y - (this.player.z || 0) - chatOffY, this.player.chatText, al);
+      }
+      if (G.coop && G.coop.connected && this.partner && this.partner.worldId === this.worldId && this.partner.chatTimer > 0 && this.partner.chatText) {
+        const al = Math.min(1, this.partner.chatTimer / 0.7);
+        Art.chatBubble(ctx, this.partner.x, this.partner.y - (this.partner.z || 0) - chatOffY, this.partner.chatText, al);
       }
 
       if (this.def.drawWorldOverlay) this.def.drawWorldOverlay(ctx, this.cam, t, this, viewRect);
@@ -4087,7 +4849,8 @@ window.CONFIG = {
     _joyTimer: 0,
     _lastJoy: { x: 0, y: 0, a: false },
     _ptrTimer: 0,
-    _stateTimer: null,
+    _stateDirty: false,
+    _stateCooldown: 0,
     _origFitBox: null,
     _taps: [],         // visual partner tap rings [{x, y, life, max}]
     _badge: null,
@@ -4095,6 +4858,12 @@ window.CONFIG = {
 
     get connected() {
       return !!(this.conn && this.conn.open);
+    },
+    get localGender() {
+      return (this.connected && this.role === 'host') ? 'male' : 'female';
+    },
+    get partnerGender() {
+      return (this.connected && this.role === 'host') ? 'female' : 'male';
     },
 
     /** Build direct 1-click invite URL for the current page + room code */
@@ -4165,13 +4934,7 @@ window.CONFIG = {
     /* ---------------- Scene, FitBox, State & Dialog Hooks ---------------- */
     _scheduleStateSync() {
       if (this._applying || !this.connected) return;
-      if (this._stateTimer) return;
-      this._stateTimer = setTimeout(() => {
-        this._stateTimer = null;
-        if (!this._applying && this.connected) {
-          this.send({ t: 'state', state: G.state });
-        }
-      }, 120);
+      this._stateDirty = true;
     },
 
     _installHooks() {
@@ -4238,28 +5001,14 @@ window.CONFIG = {
         }
         return origFinish.call(this, o);
       };
-      const origLeave = G.MinigameScene.prototype.leave;
-      G.MinigameScene.prototype.leave = function (won) {
-        if (!Coop._applying && Coop.connected) Coop.send({ t: 'mg_op', op: 'leave', won: !!won });
-        return origLeave.call(this, won);
-      };
 
-      // Sync persistent state changes (pickups, chests, notes, gems, quests, companion) in real time
-      if (G.save) {
-        if (G.save.schedule) {
-          const origSched = G.save.schedule.bind(G.save);
-          G.save.schedule = (...args) => {
-            Coop._scheduleStateSync();
-            return origSched(...args);
-          };
-        }
-        if (G.save.write) {
-          const origWrite = G.save.write.bind(G.save);
-          G.save.write = (...args) => {
-            Coop._scheduleStateSync();
-            return origWrite(...args);
-          };
-        }
+      // Sync persistent state changes (pickups, chests, notes, gems, quests, companion) on actual mutations
+      if (G.save && G.save.schedule) {
+        const origSched = G.save.schedule.bind(G.save);
+        G.save.schedule = (...args) => {
+          Coop._scheduleStateSync();
+          return origSched(...args);
+        };
       }
     },
 
@@ -4370,9 +5119,9 @@ window.CONFIG = {
     _attachConn(conn) {
       this.conn = conn;
       conn.on('open', () => {
-        this._setStatus('connected', 'Đã ghép đôi! Cả hai đang cùng điều khiển Tuyến ♥');
+        this._setStatus('connected', 'Đã ghép đôi! Anh (nam) & Tuyến (nữ) đang cùng phiêu lưu ♥');
         G.audio.sfx('victory');
-        if (G.ui) G.ui.toast('♥ Ghép đôi thành công! Cả hai cùng điều khiển Tuyến nhé!', { icon: 'star', kind: 'quest', time: 3600 });
+        if (G.ui) G.ui.toast('♥ Ghép đôi thành công! Hai đứa cùng phiêu lưu trong thế giới nhỏ nhé!', { icon: 'star', kind: 'quest', time: 3600 });
         if (this.role === 'host') {
           const top = G.scenes.top;
           const sceneName = top ? top.sceneName : 'title';
@@ -4403,26 +5152,22 @@ window.CONFIG = {
     /* ---------------- Sending Local Controls ---------------- */
     sendAction(action, down) {
       if (action === 'pause') return;
+      const top = G.scenes && G.scenes.top;
+      // In WorldScene each player controls their own character independently;
+      // share button actions inside dialogs and synchronized minigames.
+      if (!(G.ui && G.ui.dialogOpen) && !(top && top.isMinigame)) return;
       this.send({ t: 'act', a: action, d: down ? 1 : 0 });
     },
 
     sendPointer(type, vx, vy) {
       const top = G.scenes && G.scenes.top;
-      // EndingScene syncs heart zoom & message card explicitly via end_focus / end_card
-      if (top && top.sceneName === 'ending') return;
+      // EndingScene syncs heart zoom & message card explicitly via end_focus / end_card.
+      // WorldScene gives each player independent camera & movement (interactions sync via 'interact').
+      if (top && (top.sceneName === 'ending' || top.sceneName === 'world')) return;
       if (type === 'move') {
         const now = performance.now();
         if (now - this._ptrTimer < 38) return;
         this._ptrTimer = now;
-      }
-      if (top && top.sceneName === 'world' && top.cam) {
-        const w = top.cam.screenToWorld(vx, vy);
-        this.send({
-          t: 'ptr_w', p: type,
-          wx: Math.round(w.x * 10) / 10,
-          wy: Math.round(w.y * 10) / 10,
-        });
-        return;
       }
       if (top && top.isMinigame && top._lastFitBoxArgs && this._origFitBox) {
         const b = this._origFitBox(...top._lastFitBoxArgs);
@@ -4462,14 +5207,25 @@ window.CONFIG = {
       }
     },
 
-    _mergeState(remoteState) {
+    _mergeState(remoteState, incremental) {
       if (!remoteState || typeof remoteState !== 'object') return;
+      const prev = G.state;
       const base = G.newState();
       for (const k in remoteState) {
         if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k]) && remoteState[k] && typeof remoteState[k] === 'object' && !Array.isArray(remoteState[k])) {
           base[k] = Object.assign(base[k], remoteState[k]);
         } else {
           base[k] = remoteState[k];
+        }
+      }
+      if (incremental && prev) {
+        for (const mapKey of ['picked', 'chests', 'secrets', 'achievements']) {
+          if (prev[mapKey] && typeof prev[mapKey] === 'object') {
+            base[mapKey] = Object.assign({}, prev[mapKey], base[mapKey] || {});
+          }
+        }
+        if (Array.isArray(prev.notes) && Array.isArray(base.notes)) {
+          base.notes = Array.from(new Set(prev.notes.concat(base.notes)));
         }
       }
       G.state = base;
@@ -4502,7 +5258,7 @@ window.CONFIG = {
         case 'welcome': {
           this._applying = true;
           try {
-            this._mergeState(msg.state);
+            this._mergeState(msg.state, false);
             G.ui.closeAllPanels();
             if (msg.scene && msg.scene !== 'title') {
               G.scenes.go(msg.scene, msg.params || {});
@@ -4515,7 +5271,7 @@ window.CONFIG = {
         case 'state': {
           this._applying = true;
           try {
-            this._mergeState(msg.state);
+            this._mergeState(msg.state, true);
           } finally {
             this._applying = false;
           }
@@ -4640,34 +5396,92 @@ window.CONFIG = {
           } finally { this._applying = false; }
           break;
         }
-        case 'pos': {
-          if (this.role !== 'guest') return;
+        case 'p_pos': {
           const s = G.scenes.top;
           if (s && s.sceneName === 'world') {
-            if (s.worldId !== msg.w) {
+            if (s.worldId !== msg.w && this.role === 'guest') {
               this._applying = true;
               try { G.scenes.go('world', { id: msg.w, x: msg.x, y: msg.y }); } finally { this._applying = false; }
               break;
             }
-            if (s.player) {
-              const p = s.player;
-              const d = Math.hypot(msg.x - p.x, msg.y - p.y);
-              if (d > 140) { p.x = msg.x; p.y = msg.y; }
-              else if (d > 2) { p.x = U.lerp(p.x, msg.x, 0.42); p.y = U.lerp(p.y, msg.y, 0.42); }
-              p.z = msg.z || 0;
-              p.dir = msg.dir || p.dir;
-              if (msg.m != null) p.moving = !!msg.m;
-              if (msg.wk != null) p.walk = msg.wk;
+            if (s.worldId === msg.w) {
+              if (!s.partner) {
+                s.partner = { x: msg.x, y: msg.y, z: msg.z || 0, dir: msg.dir || 'down', moving: !!msg.m, walk: msg.wk || 0, gender: msg.g || this.partnerGender, worldId: msg.w, idleTime: 0 };
+              } else {
+                const pr = s.partner;
+                pr.worldId = msg.w;
+                pr.gender = msg.g || this.partnerGender;
+                const d = Math.hypot(msg.x - pr.x, msg.y - pr.y);
+                if (d > 140) { pr.x = msg.x; pr.y = msg.y; }
+                else if (d > 1.5) { pr.x = U.lerp(pr.x, msg.x, 0.45); pr.y = U.lerp(pr.y, msg.y, 0.45); }
+                pr.z = msg.z || 0;
+                pr.dir = msg.dir || pr.dir;
+                if (msg.m != null) pr.moving = !!msg.m;
+                if (msg.wk != null) pr.walk = msg.wk;
+              }
+              // Guest (female / Tuyến) is authoritative for Cúnn's exact position
+              if (s.companion && msg.cx != null && msg.cy != null && this.localGender === 'male') {
+                const c = s.companion;
+                const cd = Math.hypot(msg.cx - c.x, msg.cy - c.y);
+                if (cd > 140) { c.x = msg.cx; c.y = msg.cy; }
+                else if (cd > 2) { c.x = U.lerp(c.x, msg.cx, 0.38); c.y = U.lerp(c.y, msg.cy, 0.38); }
+                if (msg.cg != null) c.groundY = U.lerp(c.groundY, msg.cg, 0.38);
+                if (msg.cf != null) c.face = msg.cf;
+                if (msg.cs) c.state = msg.cs;
+              }
             }
-            if (s.companion && msg.cx != null && msg.cy != null) {
-              const c = s.companion;
-              const cd = Math.hypot(msg.cx - c.x, msg.cy - c.y);
-              if (cd > 140) { c.x = msg.cx; c.y = msg.cy; }
-              else if (cd > 2) { c.x = U.lerp(c.x, msg.cx, 0.35); c.y = U.lerp(c.y, msg.cy, 0.35); }
-              if (msg.cg != null) c.groundY = U.lerp(c.groundY, msg.cg, 0.35);
-              if (msg.cf != null) c.face = msg.cf;
-              if (msg.cs) c.state = msg.cs;
+          }
+          break;
+        }
+        case 'interact': {
+          const s = G.scenes.top;
+          if (!s || s.sceneName !== 'world' || s.worldId !== msg.w) break;
+          this._applying = true;
+          try {
+            if (msg.kind === 'npc' && s.npcs) {
+              const obj = (msg.id && s.npcs.find((n) => n.id === msg.id)) || s.npcs[msg.idx];
+              if (obj) s._triggerInteract(obj, true);
+            } else if (msg.kind === 'chest' && s.chests) {
+              const obj = (msg.id && s.chests.find((c) => c.id === msg.id)) || s.chests[msg.idx];
+              if (obj && !obj.opened) s._triggerInteract(obj, true);
+            } else if (msg.kind === 'pickup' && s.pickups) {
+              const obj = (msg.id && s.pickups.find((p) => p.id === msg.id)) || s.pickups[msg.idx];
+              if (obj && !obj.taken) s.collectPickup(obj);
+            } else if (msg.kind === 'trigger' && s.triggers) {
+              const tr = s.triggers[msg.idx];
+              if (tr && !(tr.once && tr.fired)) {
+                tr.fired = true;
+                tr.onEnter(s, tr);
+              }
             }
+          } finally {
+            this._applying = false;
+          }
+          break;
+        }
+        case 'chat': {
+          const txt = String(msg.text || '').trim().slice(0, 90);
+          if (!txt) break;
+          G.audio.sfx('sparkle', { vol: 0.45 });
+          const s = G.scenes && G.scenes.top;
+          const who = (msg.g || this.partnerGender) === 'male'
+            ? ((window.CONFIG && CONFIG.senderName) || 'Anh')
+            : ((window.CONFIG && CONFIG.playerName) || 'Tuyến');
+          if (s && s.sceneName === 'world') {
+            if (!s.partner) {
+              s.partner = { x: s.player.x, y: s.player.y, z: 0, dir: 'down', moving: false, walk: 0, gender: msg.g || this.partnerGender, worldId: s.worldId, idleTime: 0 };
+            }
+            s.partner.chatText = txt;
+            s.partner.chatTimer = 6.0;
+            // If partner is currently outside our camera viewport, also show a soft toast so the message isn't missed!
+            if (s.cam) {
+              const vp = s.cam.worldToScreen(s.partner.x, s.partner.y - 40);
+              if (vp.x < 10 || vp.x > G.view.w - 10 || vp.y < 10 || vp.y > G.view.h - 10) {
+                if (G.ui) G.ui.toast('💬 ' + who + ': ' + txt, { time: 4000 });
+              }
+            }
+          } else if (G.ui) {
+            G.ui.toast('💬 ' + who + ': ' + txt, { time: 4000 });
           }
           break;
         }
@@ -4712,52 +5526,63 @@ window.CONFIG = {
       }
       if (!this.connected) return;
 
-      // Send local virtual joystick state at ~25Hz when changed
-      this._joyTimer -= dt;
-      const v = G.input.virt;
-      const changed = v.active !== this._lastJoy.a || Math.abs(v.x - this._lastJoy.x) > 0.04 || Math.abs(v.y - this._lastJoy.y) > 0.04;
-      if (this._joyTimer <= 0 && changed) {
-        this._joyTimer = 0.04;
-        this._lastJoy = { x: v.x, y: v.y, a: v.active };
-        this.send({ t: 'joy', x: Math.round(v.x * 100) / 100, y: Math.round(v.y * 100) / 100, a: v.active ? 1 : 0 });
+      // Flush pending state mutations immediately on frame tick (coalesced with 60ms cooldown)
+      if (this._stateCooldown > 0) this._stateCooldown -= dt;
+      if (this._stateDirty && this._stateCooldown <= 0 && !this._applying) {
+        this._stateDirty = false;
+        this._stateCooldown = 0.06;
+        this.send({ t: 'state', state: G.state });
       }
 
-      // Host sends authoritative position + companion sync in overworld (~15Hz) and ending sync (~5Hz)
-      if (this.role === 'host') {
-        const s = G.scenes.top;
-        if (s && s.sceneName === 'world' && s.player) {
-          this._posTimer -= dt;
-          if (this._posTimer <= 0) {
-            this._posTimer = 0.066;
-            const pkt = {
-              t: 'pos', w: s.worldId,
-              x: Math.round(s.player.x * 10) / 10,
-              y: Math.round(s.player.y * 10) / 10,
-              z: Math.round(s.player.z * 10) / 10,
-              dir: s.player.dir,
-              m: s.player.moving ? 1 : 0,
-              wk: Math.round((s.player.walk || 0) * 100) / 100,
-            };
-            if (s.companion) {
-              pkt.cx = Math.round(s.companion.x * 10) / 10;
-              pkt.cy = Math.round(s.companion.y * 10) / 10;
-              pkt.cg = Math.round((s.companion.groundY || s.companion.y) * 10) / 10;
-              pkt.cf = s.companion.face;
-              pkt.cs = s.companion.state;
-            }
-            this.send(pkt);
+      const s = G.scenes.top;
+
+      // Send local virtual joystick state ONLY in shared minigames (not overworld!)
+      if (s && s.isMinigame) {
+        this._joyTimer -= dt;
+        const v = G.input.virt;
+        const changed = v.active !== this._lastJoy.a || Math.abs(v.x - this._lastJoy.x) > 0.04 || Math.abs(v.y - this._lastJoy.y) > 0.04;
+        if (this._joyTimer <= 0 && changed) {
+          this._joyTimer = 0.04;
+          this._lastJoy = { x: v.x, y: v.y, a: v.active };
+          this.send({ t: 'joy', x: Math.round(v.x * 100) / 100, y: Math.round(v.y * 100) / 100, a: v.active ? 1 : 0 });
+        }
+      }
+
+      // Both Host (male) and Guest (female) send their own position (~18Hz) in WorldScene
+      if (s && s.sceneName === 'world' && s.player) {
+        this._posTimer -= dt;
+        if (this._posTimer <= 0) {
+          this._posTimer = 0.055;
+          const pkt = {
+            t: 'p_pos', w: s.worldId,
+            g: this.localGender,
+            x: Math.round(s.player.x * 10) / 10,
+            y: Math.round(s.player.y * 10) / 10,
+            z: Math.round(s.player.z * 10) / 10,
+            dir: s.player.dir,
+            m: s.player.moving ? 1 : 0,
+            wk: Math.round((s.player.walk || 0) * 100) / 100,
+          };
+          // Female player (Tuyến) also broadcasts Cúnn's position since Cúnn follows her
+          if (this.localGender === 'female' && s.companion) {
+            pkt.cx = Math.round(s.companion.x * 10) / 10;
+            pkt.cy = Math.round(s.companion.y * 10) / 10;
+            pkt.cg = Math.round((s.companion.groundY || s.companion.y) * 10) / 10;
+            pkt.cf = s.companion.face;
+            pkt.cs = s.companion.state;
           }
-        } else if (s && s.sceneName === 'ending') {
-          this._endTimer -= dt;
-          if (this._endTimer <= 0) {
-            this._endTimer = 0.2;
-            this.send({
-              t: 'end_sync',
-              et: Math.round((s.t || 0) * 100) / 100,
-              rot: Math.round((s.heartRotY || 0) * 1000) / 1000,
-              focus: s.heartFocusTarget ? 1 : 0,
-            });
-          }
+          this.send(pkt);
+        }
+      } else if (this.role === 'host' && s && s.sceneName === 'ending') {
+        this._endTimer -= dt;
+        if (this._endTimer <= 0) {
+          this._endTimer = 0.2;
+          this.send({
+            t: 'end_sync',
+            et: Math.round((s.t || 0) * 100) / 100,
+            rot: Math.round((s.heartRotY || 0) * 1000) / 1000,
+            focus: s.heartFocusTarget ? 1 : 0,
+          });
         }
       }
     },
@@ -4845,7 +5670,7 @@ window.CONFIG = {
       const wrap = document.createElement('div');
       wrap.className = 'coop-modal';
       wrap.innerHTML = `
-        <p class="coop-intro">Sao chép link mời bên dưới rồi gửi thẳng cho <b>Tuyến</b> — chỉ cần bấm vào link là hai đứa tự động ghép đôi và cùng điều khiển <b>Tuyến</b> ngay, không cần nhập gì thêm ♥</p>
+        <p class="coop-intro">Sao chép link mời bên dưới rồi gửi thẳng cho <b>Tuyến</b> — người tạo link là nhân vật nam, người nhận link là <b>Tuyến</b>, cùng đi chung thế giới, tương tác & chơi mini-game đồng bộ ♥</p>
         <div class="coop-status" data-status></div>
         <div class="coop-card">
           <div class="coop-h">Link mời chơi cùng nhau</div>
@@ -5548,7 +6373,7 @@ window.CONFIG = {
 
   async function tryLaunchMechanism(scene) {
     const { wd, pCount } = getW1Counts();
-    const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+    const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
     if (wd.windmillFixed) {
       await G.ui.dialog([
         { who: 'Thợ Máy Milo', portrait: { kind: 'villager', hat: '#c8843c', color: '#7fb4ff' }, text: 'Nghe tiếng ù ù êm dịu kia kìa! Trái Tim Cối Xay đang chạy ro ro như chú mèo nhỏ vậy. Cậu có muốn nghịch mấy bánh răng thêm lần nữa cho vui không?' },
@@ -6084,7 +6909,7 @@ window.CONFIG = {
         label: 'Cổng Vòm Trời', promptH: 92,
         draw: (ctx, t) => drawSkyArchway(ctx, 2275, 495, t, G.progress.isCompleted(1)),
         async onInteract() {
-          const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+          const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
           if (!G.progress.isCompleted(1)) {
             G.audio.sfx('error');
             await G.ui.dialog([
@@ -6099,7 +6924,7 @@ window.CONFIG = {
     },
 
     async onFirstEnter() {
-      const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+      const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
       await G.ui.dialog([
         { who: cname, portrait: 'companion', mood: 'happy', text: 'Chào mừng cậu đến với Thảo Nguyên Khởi Đầu, {player}! Cậu thấy Cối Xay Khổng Lồ ở phía đông đang đứng im lìm không?' },
         { who: cname, portrait: 'companion', mood: 'excited', text: 'Mình cùng trò chuyện với chú thỏ Pip và dạo quanh những con đường làng nhé — hai đứa mình sẽ mang ánh sáng ấm áp trở lại cho cả hòn đảo này!' },
@@ -7495,7 +8320,7 @@ window.CONFIG = {
             npc.label = 'Phòng Bí Mật';
             G.FX.burst(sc.ps, 1420, 255, ['#c8b0ff', '#ffd36b', '#9fe8ff'], 36);
             await sc.tween(sc, { _shelfSlide: 1 }, 0.9, G.Ease.inOutCubic);
-            const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+            const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
             await G.ui.dialog([
               { who: cname, portrait: 'companion', mood: 'excited', text: '*Á à!* Kéo cuốn sách tím oải hương đó làm cả giá sách trượt mở luôn! Nhìn vào trong kìa — một góc phòng đọc bí mật thật ấm cúng!' },
             ]);
@@ -7526,7 +8351,7 @@ window.CONFIG = {
         },
         async onInteract() {
           const games = (window.CONFIG && CONFIG.gamesPlayed && CONFIG.gamesPlayed.length) ? CONFIG.gamesPlayed : ['Phiêu Lưu Cùng Nhau', 'Đêm Giải Đố', 'Đua Xe Ánh Sao'];
-          const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+          const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
           await G.ui.dialog([
             { who: 'Kệ Lưu Trữ Băng Game', text: `Ba chiếc băng trò chơi dán nhãn nâng niu nằm trên gối nhung: "${games.join('", "')}".` },
             { who: cname, portrait: 'companion', mood: 'happy', text: 'Cuốn nào cũng có dòng chữ "Chơi thêm một ván nữa nha!!" viết bên lề. Có những kỷ niệm chẳng bao giờ cạn pin đâu!' },
@@ -7767,7 +8592,7 @@ window.CONFIG = {
         label: 'Tới Hang Pha Lê', promptH: 90,
         draw: (ctx, t) => drawLibraryPortal(ctx, 2345, 540, t, 3, G.progress.isCompleted(2), '#ff7fb0'),
         async onInteract() {
-          const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+          const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
           if (!G.progress.isCompleted(2)) {
             G.audio.sfx('error');
             await G.ui.dialog([
@@ -7782,7 +8607,7 @@ window.CONFIG = {
     },
 
     async onFirstEnter() {
-      const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+      const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
       await G.ui.dialog([
         { who: cname, portrait: 'companion', mood: 'excited', text: 'Ôi chao... nhìn những cuốn sách biết bay và khung cửa sổ ánh sao kìa, {player}! Chào mừng cậu đến với Thư Viện Suy Tư!' },
         { who: cname, portrait: 'companion', mood: 'happy', text: 'Thủ Thư Orin đang đợi ở gần lối đi chính giữa — và nhớ để mắt tới các giá sách xem có điều gì đặc biệt không nhé!' },
@@ -8010,7 +8835,7 @@ window.CONFIG = {
       // Boss Gate reference for Companion trembling
       scene.bossGate = { x: 2120, y: 245 };
 
-      const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+      const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
 
       // ---- Gates ----
       // West Tunnel -> World 2
@@ -8486,7 +9311,7 @@ window.CONFIG = {
     },
 
     async onFirstEnter(scene) {
-      const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+      const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
       scene.companion.react('surprised', 2.2, '!');
       await G.ui.dialog([
         { who: cname, portrait: 'companion', mood: 'excited', text: 'Ồ... nhìn mấy tinh thể lăng kính lấp lánh kìa! Cả vách hang cũng đang ngân nga nguồn năng lượng ấm áp luôn!' },
@@ -9847,7 +10672,7 @@ window.CONFIG = {
           G.audio.sfx('heal');
           const pvp = b.toView(this.px, this.py - 24);
           G.FX.hearts(this.ps, pvp.x, pvp.y, 8);
-          G.ui.toast(((window.CONFIG && CONFIG.companionName) || 'Lumi') + ' cổ vũ bạn hết mình! +1 Trái Tim!', { icon: 'star', time: 2000 });
+          G.ui.toast(((window.CONFIG && CONFIG.companionName) || 'Cúnn') + ' cổ vũ bạn hết mình! +1 Trái Tim!', { icon: 'star', time: 2000 });
         }
       }
     }
@@ -10589,7 +11414,7 @@ window.CONFIG = {
   /* ------------------------------------------------------------------ */
   /*  Shared Helpers & Persistent World 4 State                          */
   /* ------------------------------------------------------------------ */
-  const cname = () => (window.CONFIG && CONFIG.companionName) || 'Lumi';
+  const cname = () => (window.CONFIG && CONFIG.companionName) || 'Cúnn';
   const pname = () => (window.CONFIG && CONFIG.petName) || '';
   const fav = (k, def) => (window.CONFIG && CONFIG.favorites && CONFIG.favorites[k]) || def;
 
@@ -15747,7 +16572,7 @@ window.CONFIG = {
         this.phase = 'checkpoint';
         G.ui.mgBar(this, false);
         G.audio.sfx('fail');
-        const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+        const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
         G.ui.modal({
           title: `Chặng ${this.stage} — Nghỉ Một Chút Nhé!`,
           body: `<p style="text-align:center">${U.escape(cname)}: "Tiến độ ở <b>Chặng ${this.stage}</b> đã được giữ nguyên rồi! Mình thử lại ngay nhé?"</p>`,
@@ -16892,7 +17717,7 @@ window.CONFIG = {
         async onInteract(sc) {
           const echoDone = G.quest.isDone(5, 'echo');
           const connDone = G.quest.isDone(5, 'connect');
-          const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+          const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
 
           if (!echoDone || !connDone) {
             const missing = !echoDone && !connDone
@@ -16998,7 +17823,7 @@ window.CONFIG = {
           ctx.restore();
         },
         async onInteract(sc) {
-          const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+          const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
           if (G.secrets.found('w5_star_garden')) {
             sc._gardenZone.enabled = true;
             await G.ui.dialog([
@@ -17038,7 +17863,7 @@ window.CONFIG = {
         critter: { kind: 'sprite', color: '#ffd36b' },
         bubble: () => (!G.state.talk.w5_astra ? '!' : null),
         async onInteract(sc) {
-          const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+          const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
           if (G.progress.isCompleted(5)) {
             await G.ui.dialog([
               { who: 'Astra', portrait: { kind: 'sprite', color: '#ffd36b' }, text: 'Mỗi vì sao ở Đài Quan Sát đều đang ngân vang tên của {player} đấy! Hãy bước tới Thiên Cầu Lớn bất cứ khi nào bạn muốn bắt đầu Kết Màn nhé.' },
@@ -17143,7 +17968,7 @@ window.CONFIG = {
 
       // ---- Handle returning from World 5 Mini-games (onResume) ----
       scene.onResume = function () {
-        const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+        const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
         const newlyEcho = G.progress.mg('w5_echo').done && !G.quest.isDone(5, 'echo');
         const newlyConn = G.progress.mg('w5_connect').done && !G.quest.isDone(5, 'connect');
         const newlyFinal = G.progress.mg('w5_final').done && (!G.quest.isDone(5, 'final') || !G.progress.isCompleted(5));
@@ -17187,7 +18012,7 @@ window.CONFIG = {
     },
 
     onFirstEnter(scene) {
-      const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+      const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
       scene.companion.react('excited', 2.6, 'star');
       G.ui.dialog([
         { who: cname, portrait: 'companion', mood: 'excited', text: 'Oa... nhìn vầng trăng có vành đai khổng lồ kia kìa, {player}! Chúng mình đã lên tận Đài Quan Sát Đầy Sao rồi!' },
@@ -17482,7 +18307,7 @@ window.CONFIG = {
       } else {
         G.save.newGame();
         await G.scenes.go('world', { id: 1 });
-        const cname = (window.CONFIG && CONFIG.companionName) || 'Lumi';
+        const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
         setTimeout(() => {
           G.ui.dialog([
             { who: cname, portrait: 'companion', mood: 'surprised', text: 'Ôi! {player} tỉnh rồi nè! May quá đi mất!' },
@@ -17618,15 +18443,13 @@ window.CONFIG = {
       // Main Floating Island
       this._drawMainIsland(ctx, ix, iy, t);
 
-      //Mascot Lumi hovering cheerfully near island & logo
-      const px = (G.input.pointer.x || ix + 95);
-      const py = (G.input.pointer.y || iy - 95);
-      const lx = ix + 108 + U.clamp((px - ix) * 0.06, -24, 24);
-      const ly = iy - 78 + Math.sin(t * 2.8) * 6 + U.clamp((py - iy) * 0.04, -14, 14);
+      // Mascot Cúnn standing cheerfully on the grassy island
+      const lx = ix + 74;
+      const ly = iy - 32;
       this._lumiPos = { x: lx, y: ly };
-      Art.glow(ctx, lx, ly, 32, '#ffd36b', 0.35);
+      Art.shadow(ctx, lx, ly + 19, 15, 5, 0.26);
       Art.companion(ctx, lx, ly, {
-        state: this.lumiState, t, face: -1, scale: 1.45,
+        state: this.lumiState, t, face: -1, scale: 1.35,
         accessory: G.state.companion && G.state.companion.accessory,
       });
 
@@ -17699,7 +18522,8 @@ window.CONFIG = {
       Art.flower(ctx, -64, 10, '#ff9ec7', t, 1);
       Art.flower(ctx, -48, 14, '#ffd36b', t, 1);
       Art.flower(ctx, 22, 12, '#9fe8ff', t, 1);
-      Art.player(ctx, 22, 8, { dir: 'down', t, scale: 0.92 });
+      Art.player(ctx, -6, 8, { dir: 'down', gender: 'male', t, scale: 0.92 });
+      Art.player(ctx, 22, 8, { dir: 'down', gender: 'female', t: t + 0.5, scale: 0.92 });
       ctx.restore();
     }
 
@@ -18164,22 +18988,24 @@ window.CONFIG = {
         ctx.translate(cx, cy);
         ctx.scale(gatherK, gatherK);
 
-        // Critters from Worlds 1-5 celebrating around Player!
-        Art.critter(ctx, -64, 4, { kind: 'bunny', scale: 0.72, mood: 'happy', face: 1, t });
-        Art.critter(ctx, -44, 10, { kind: 'frog', hat: '#ffd36b', scale: 0.65, mood: 'happy', face: 1, t: t + 0.4 });
-        Art.critter(ctx, -24, 2, { kind: 'owl', scale: 0.68, mood: 'happy', face: 1, t: t + 0.8 });
-        Art.player(ctx, 0, 8, { dir: 'down', t, scale: 0.88, z: Math.abs(Math.sin(t * 4)) * 4 });
-        Art.critter(ctx, 24, 6, { kind: 'cat', scale: 0.68, mood: 'happy', face: -1, t: t + 1.1 });
-        Art.critter(ctx, 46, 10, { kind: 'turtle', scale: 0.66, mood: 'happy', face: -1, t: t + 1.5 });
-        Art.critter(ctx, 66, 2, { kind: 'mole', scale: 0.65, mood: 'happy', face: -1, t: t + 1.9 });
-        Art.critter(ctx, -32, -26, { kind: 'sprite', color: '#ffd36b', scale: 0.68, t });
+        // Critters from Worlds 1-5 celebrating around Anh, Tuyến & Cúnn!
+        Art.critter(ctx, -74, 4, { kind: 'bunny', scale: 0.72, mood: 'happy', face: 1, t });
+        Art.critter(ctx, -54, 10, { kind: 'frog', hat: '#ffd36b', scale: 0.65, mood: 'happy', face: 1, t: t + 0.4 });
+        Art.critter(ctx, -36, 2, { kind: 'owl', scale: 0.68, mood: 'happy', face: 1, t: t + 0.8 });
+        Art.player(ctx, -14, 8, { dir: 'down', gender: 'male', t, scale: 0.88, z: Math.abs(Math.sin(t * 4 + 0.5)) * 4 });
+        Art.player(ctx, 10, 8, { dir: 'down', gender: 'female', t, scale: 0.88, z: Math.abs(Math.sin(t * 4)) * 4 });
+        Art.critter(ctx, 50, 6, { kind: 'cat', scale: 0.68, mood: 'happy', face: -1, t: t + 1.1 });
+        Art.critter(ctx, 68, 10, { kind: 'turtle', scale: 0.66, mood: 'happy', face: -1, t: t + 1.5 });
+        Art.critter(ctx, 84, 2, { kind: 'mole', scale: 0.65, mood: 'happy', face: -1, t: t + 1.9 });
+        Art.critter(ctx, -34, -26, { kind: 'sprite', color: '#ffd36b', scale: 0.68, t });
 
-        // Mascot Lumi center-above with heart bubble!
-        Art.companion(ctx, 14, -28 + Math.sin(t * 5) * 4, {
-          state: 'victory', t, face: -1, scale: 1.05,
+        // Mascot Cúnn standing happily beside Tuyến with heart bubble!
+        Art.shadow(ctx, 30, 12, 9, 3, 0.24);
+        Art.companion(ctx, 30, -2, {
+          state: 'victory', t, face: -1, scale: 0.92,
           accessory: G.state.companion && G.state.companion.accessory,
         });
-        Art.bubbleIcon(ctx, 0, -52, 'heart', t);
+        Art.bubbleIcon(ctx, -2, -38, 'heart', t);
         ctx.restore();
       }
 
