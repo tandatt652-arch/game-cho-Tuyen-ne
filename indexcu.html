@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="description" content="5 Months: The Little World We Built — Complete HTML5 Anniversary Adventure Game." />
-  <title>5 MONTHS: THE LITTLE WORLD WE BUILT</title>
+  <title>Tuyến chân dài</title>
   <style>
 /* 5 MONTHS: THE LITTLE WORLD WE BUILT — UI styles (mobile-first) */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #151034; overscroll-behavior: none; }
@@ -4724,8 +4724,8 @@ window.CONFIG = {
       if (win) {
         rewards = first
           ? (o.firstRewards || [{ type: 'crystals', n: 15 }])
-          : (o.replayRewards || [{ type: 'crystals', n: 4 }]);
-        G.rewards.grant(rewards);
+          : ((o.replayRewards || []).filter((it) => it && it.type !== 'crystals'));
+        if (rewards.length) G.rewards.grant(rewards);
       }
       this._lastWin = win;
       this._lastScore = o.score || 0;
@@ -4846,6 +4846,7 @@ window.CONFIG = {
     _hooksInstalled: false,
     _posTimer: 0,
     _endTimer: 0,
+    _mgTimer: 0,
     _joyTimer: 0,
     _lastJoy: { x: 0, y: 0, a: false },
     _ptrTimer: 0,
@@ -4858,6 +4859,54 @@ window.CONFIG = {
 
     get connected() {
       return !!(this.conn && this.conn.open);
+    },
+    get isHost() {
+      return this.connected && this.role === 'host';
+    },
+    get isGuest() {
+      return this.connected && this.role === 'guest';
+    },
+    /* ---- Action-minigame authority ("người đang điều khiển" giữ quyền mô phỏng) ----
+     * Trong các màn hành động (né / vượt chướng ngại), CHỈ một máy chạy mô phỏng va chạm,
+     * sinh chướng ngại, trừ máu, thắng/thua; máy còn lại chỉ hiển thị lại trạng thái nhận được.
+     * Quyền mô phỏng thuộc về máy vừa bấm điều khiển gần nhất, nên người đang chơi luôn
+     * thấy phản hồi tức thì trên máy mình — ping cao/lag chỉ làm máy kia xem chậm hơn chút,
+     * không bao giờ còn chuyện "máy này né được nhưng máy kia tính là trúng".
+     */
+    mgAuth: 'host',
+    _claimAt: 0,
+    get mgFollower() {
+      if (!this.connected) return false;
+      const s = G.scenes && G.scenes.top;
+      if (!s || !s.isMinigame || !s.hostAuthoritative) return false;
+      return this.mgAuth !== this.role;
+    },
+    get mgAuthority() {
+      return this.connected && this.mgAuth === this.role;
+    },
+    _claimMg() {
+      if (!this.connected || this._applying) return;
+      const s = G.scenes && G.scenes.top;
+      if (!s || !s.isMinigame || !s.hostAuthoritative || s.phase !== 'play') return;
+      if (this.mgAuth === this.role) return;
+      this.mgAuth = this.role;
+      this._claimAt = performance.now();
+      this._mgTimer = 0;
+      this.send({ t: 'mg_claim', id: s.meta && s.meta.id });
+    },
+    _resetMgAuth() {
+      this.mgAuth = 'host';
+      this._mgTimer = 0;
+    },
+    /** Compact JSON snapshot of selected scene fields (floats rounded to 0.01) */
+    snap(obj, keys) {
+      const o = {};
+      for (const k of keys) o[k] = obj[k];
+      return JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v)));
+    },
+    applySnap(obj, d, keys) {
+      if (!d) return;
+      for (const k of keys) if (Object.prototype.hasOwnProperty.call(d, k)) obj[k] = d[k];
     },
     get localGender() {
       return (this.connected && this.role === 'host') ? 'male' : 'female';
@@ -4986,16 +5035,22 @@ window.CONFIG = {
 
       const origBegin = G.MinigameScene.prototype.begin;
       G.MinigameScene.prototype.begin = function () {
+        Coop._resetMgAuth();
         if (!Coop._applying && Coop.connected) Coop.send({ t: 'mg_op', op: 'begin' });
         return origBegin.call(this);
       };
       const origRetry = G.MinigameScene.prototype.retry;
       G.MinigameScene.prototype.retry = function () {
+        Coop._resetMgAuth();
         if (!Coop._applying && Coop.connected) Coop.send({ t: 'mg_op', op: 'retry' });
         return origRetry.call(this);
       };
       const origFinish = G.MinigameScene.prototype.finish;
       G.MinigameScene.prototype.finish = function (o) {
+        // In action minigames only the device holding simulation authority may decide win/lose
+        if (!Coop._applying && Coop.connected && this.hostAuthoritative && Coop.mgAuth !== Coop.role) {
+          return;
+        }
         if (!Coop._applying && Coop.connected && this.phase !== 'result') {
           Coop.send({ t: 'mg_op', op: 'finish', o: o || {} });
         }
@@ -5156,6 +5211,7 @@ window.CONFIG = {
       // In WorldScene each player controls their own character independently;
       // share button actions inside dialogs and synchronized minigames.
       if (!(G.ui && G.ui.dialogOpen) && !(top && top.isMinigame)) return;
+      if (down && top && top.isMinigame) this._claimMg();
       this.send({ t: 'act', a: action, d: down ? 1 : 0 });
     },
 
@@ -5164,6 +5220,7 @@ window.CONFIG = {
       // EndingScene syncs heart zoom & message card explicitly via end_focus / end_card.
       // WorldScene gives each player independent camera & movement (interactions sync via 'interact').
       if (top && (top.sceneName === 'ending' || top.sceneName === 'world')) return;
+      if (type === 'down' && top && top.isMinigame && !(G.ui && G.ui.modals && G.ui.modals.length)) this._claimMg();
       if (type === 'move') {
         const now = performance.now();
         if (now - this._ptrTimer < 38) return;
@@ -5366,8 +5423,29 @@ window.CONFIG = {
               else if (msg.op === 'retry') s.retry();
               else if (msg.op === 'finish' && s.phase !== 'result') s.finish(msg.o || {});
               else if (msg.op === 'leave') s.leave(!!msg.won);
+              else if (msg.op === 'checkpoint' && s._openCheckpointModal) s._openCheckpointModal(msg.stage);
+              else if (msg.op === 'checkpoint_retry' && s.restartFromCheckpoint) s.restartFromCheckpoint(true);
             } finally { this._applying = false; }
           }
+          break;
+        }
+        case 'mg_sync': {
+          if (this.mgAuth === this.role) break; // I'm simulating — ignore stale snapshots
+          const s = G.scenes.top;
+          if (s && s.isMinigame && s.phase === 'play' && s.meta && s.meta.id === msg.id && s.importSyncState) {
+            this._applying = true;
+            try { s.importSyncState(msg.d); } finally { this._applying = false; }
+          }
+          break;
+        }
+        case 'mg_claim': {
+          const partnerRole = this.role === 'host' ? 'guest' : 'host';
+          // Simultaneous claims: host keeps authority and re-asserts so both sides agree
+          if (this.role === 'host' && this.mgAuth === 'host' && performance.now() - this._claimAt < 150) {
+            this.send({ t: 'mg_claim', id: msg.id });
+            break;
+          }
+          this.mgAuth = partnerRole;
           break;
         }
         case 'scene': {
@@ -5543,8 +5621,17 @@ window.CONFIG = {
         const changed = v.active !== this._lastJoy.a || Math.abs(v.x - this._lastJoy.x) > 0.04 || Math.abs(v.y - this._lastJoy.y) > 0.04;
         if (this._joyTimer <= 0 && changed) {
           this._joyTimer = 0.04;
+          if (v.active && !this._lastJoy.a) this._claimMg();
           this._lastJoy = { x: v.x, y: v.y, a: v.active };
           this.send({ t: 'joy', x: Math.round(v.x * 100) / 100, y: Math.round(v.y * 100) / 100, a: v.active ? 1 : 0 });
+        }
+        // The device holding authority streams the simulation state for action minigames (~20Hz)
+        if (this.mgAuth === this.role && s.hostAuthoritative && s.phase === 'play' && s.exportSyncState) {
+          this._mgTimer -= dt;
+          if (this._mgTimer <= 0) {
+            this._mgTimer = 0.05;
+            this.send({ t: 'mg_sync', id: s.meta.id, d: s.exportSyncState() });
+          }
         }
       }
 
@@ -7028,57 +7115,122 @@ window.CONFIG = {
   const DIR_DY = [0, 1, 0, -1];
 
   const LIGHT_LEVELS = [
-    // Stage 1: 1 Crystal, rotatable & fixed mirrors, stone pillar
+    // Stage 1: 11x6 grid, 2 Crystals, 1 Splitter, 3 Void Traps, 10 Rotatable Mirrors (min 8 flips)
     {
-      name: 'Màn 1 · Lăng Kính Đơn',
+      name: 'Màn 1 · Mê Cung Bóng Tối',
       cells: [
-        { c: 0, r: 2, type: 'emitter', dir: 0 },
-        { c: 4, r: 2, type: 'pillar' },
-        { c: 2, r: 2, type: 'mirror', slash: 1 }, // sol: 0 (/)
-        { c: 2, r: 4, type: 'mirror', slash: 0 }, // decoy
-        { c: 2, r: 0, type: 'fixed',  slash: 0 }, // (/)
-        { c: 6, r: 0, type: 'mirror', slash: 0 }, // sol: 1 (\)
-        { c: 6, r: 4, type: 'mirror', slash: 0 }, // sol: 1 (\)
-        { c: 8, r: 4, type: 'crystal' },
+        { c: 0,  r: 2, type: 'emitter', dir: 0 },
+        { c: 3,  r: 2, type: 'pillar' },
+        { c: 2,  r: 0, type: 'void' },
+        { c: 2,  r: 2, type: 'mirror', slash: 0 },
+        { c: 2,  r: 5, type: 'mirror', slash: 0 },
+        { c: 5,  r: 5, type: 'mirror', slash: 1 },
+        { c: 7,  r: 5, type: 'mirror', slash: 0 },
+        { c: 5,  r: 3, type: 'splitter' },
+        { c: 3,  r: 3, type: 'fixed',  slash: 0 },
+        { c: 3,  r: 4, type: 'mirror', slash: 1 },
+        { c: 6,  r: 4, type: 'void' },
+        { c: 1,  r: 4, type: 'mirror', slash: 0 },
+        { c: 1,  r: 1, type: 'mirror', slash: 1 },
+        { c: 4,  r: 1, type: 'crystal' },
+        { c: 5,  r: 1, type: 'pillar' },
+        { c: 8,  r: 3, type: 'mirror', slash: 1 },
+        { c: 8,  r: 5, type: 'void' },
+        { c: 8,  r: 1, type: 'mirror', slash: 0 },
+        { c: 10, r: 1, type: 'mirror', slash: 0 },
+        { c: 10, r: 4, type: 'crystal' },
       ],
     },
-    // Stage 2: 2 Crystals + T-Prism Beam Splitter
+    // Stage 2: 3 Crystals, 2 Splitters, 5 Void Traps, Perpendicular Beam Crossover (min 9 flips)
     {
-      name: 'Màn 2 · Song Tinh Ánh Sao',
+      name: 'Màn 2 · Giao Thoa Tinh Hà',
       cells: [
-        { c: 0, r: 1, type: 'emitter', dir: 0 },
-        { c: 3, r: 1, type: 'pillar' },
-        { c: 2, r: 1, type: 'mirror', slash: 0 }, // sol: 1 (\)
-        { c: 2, r: 2, type: 'mirror', slash: 0 }, // sol: 1 (\)
-        { c: 5, r: 2, type: 'splitter' },         // splits E -> N & S
-        { c: 5, r: 0, type: 'mirror', slash: 1 }, // sol: 0 (/) -> E
-        { c: 8, r: 0, type: 'crystal' },
-        { c: 5, r: 4, type: 'fixed',  slash: 1 }, // (\) -> E
-        { c: 7, r: 4, type: 'mirror', slash: 1 }, // sol: 0 (/) -> N
-        { c: 7, r: 2, type: 'crystal' },
+        { c: 0,  r: 0, type: 'emitter', dir: 0 },
+        { c: 4,  r: 0, type: 'pillar' },
+        { c: 3,  r: 0, type: 'mirror', slash: 0 },
+        { c: 4,  r: 2, type: 'mirror', slash: 1 },
+        { c: 1,  r: 4, type: 'void' },
+        { c: 3,  r: 4, type: 'mirror', slash: 0 },
+        { c: 6,  r: 4, type: 'splitter' },
+        { c: 4,  r: 5, type: 'void' },
+        { c: 6,  r: 5, type: 'mirror', slash: 0 },
+        { c: 9,  r: 5, type: 'mirror', slash: 1 },
+        { c: 9,  r: 3, type: 'crystal' },
+        { c: 6,  r: 1, type: 'splitter' },
+        { c: 1,  r: 1, type: 'mirror', slash: 1 },
+        { c: 1,  r: 3, type: 'fixed',  slash: 1 },
+        { c: 5,  r: 3, type: 'mirror', slash: 1 },
+        { c: 5,  r: 5, type: 'void' },
+        { c: 5,  r: 2, type: 'crystal' },
+        { c: 10, r: 1, type: 'void' },
+        { c: 8,  r: 1, type: 'mirror', slash: 0 },
+        { c: 8,  r: 2, type: 'mirror', slash: 0 },
+        { c: 7,  r: 2, type: 'void' },
+        { c: 10, r: 2, type: 'mirror', slash: 0 },
+        { c: 10, r: 5, type: 'crystal' },
       ],
     },
-    // Stage 3: 3 Crystals + Dual Splitters
+    // Stage 3: 3 Crystals, 3 Splitters (spare branch must be vented away from Void!), 4 Voids (min 10 flips, unique)
     {
-      name: 'Màn 3 · Tinh Bàn Lộng Lẫy',
+      name: 'Màn 3 · Bẫy Quang Lăng Kính',
       cells: [
-        { c: 0, r: 4, type: 'emitter', dir: 0 },
-        { c: 2, r: 4, type: 'pillar' },
-        { c: 5, r: 1, type: 'pillar' },
-        { c: 5, r: 3, type: 'pillar' },
-        { c: 1, r: 4, type: 'mirror', slash: 1 }, // sol: 0 (/) -> N
-        { c: 1, r: 2, type: 'mirror', slash: 1 }, // sol: 0 (/) -> E
-        { c: 3, r: 2, type: 'splitter' },         // splits E -> N & S
-        { c: 3, r: 0, type: 'mirror', slash: 1 }, // sol: 0 (/) -> E
-        { c: 6, r: 0, type: 'fixed',  slash: 1 }, // (\) -> S
-        { c: 6, r: 2, type: 'splitter' },         // splits S -> E & W
-        { c: 8, r: 2, type: 'mirror', slash: 1 }, // sol: 0 (/) -> N
-        { c: 8, r: 0, type: 'crystal' },
-        { c: 4, r: 2, type: 'mirror', slash: 0 }, // sol: 1 (\) -> N
-        { c: 4, r: 1, type: 'crystal' },
-        { c: 3, r: 4, type: 'mirror', slash: 0 }, // sol: 1 (\) -> E
-        { c: 7, r: 4, type: 'mirror', slash: 1 }, // sol: 0 (/) -> N
-        { c: 7, r: 3, type: 'crystal' },
+        { c: 0,  r: 5, type: 'emitter', dir: 0 },
+        { c: 2,  r: 5, type: 'pillar' },
+        { c: 1,  r: 5, type: 'mirror', slash: 1 },
+        { c: 1,  r: 1, type: 'mirror', slash: 1 },
+        { c: 4,  r: 1, type: 'splitter' },
+        { c: 4,  r: 0, type: 'mirror', slash: 0 },
+        { c: 6,  r: 0, type: 'void' },
+        { c: 4,  r: 3, type: 'splitter' },
+        { c: 2,  r: 2, type: 'void' },
+        { c: 2,  r: 3, type: 'mirror', slash: 1 },
+        { c: 2,  r: 4, type: 'mirror', slash: 0 },
+        { c: 5,  r: 4, type: 'mirror', slash: 0 },
+        { c: 5,  r: 5, type: 'crystal' },
+        { c: 7,  r: 3, type: 'splitter' },
+        { c: 7,  r: 1, type: 'fixed',  slash: 0 },
+        { c: 10, r: 1, type: 'void' },
+        { c: 9,  r: 1, type: 'mirror', slash: 0 },
+        { c: 9,  r: 2, type: 'crystal' },
+        { c: 6,  r: 5, type: 'void' },
+        { c: 7,  r: 5, type: 'mirror', slash: 0 },
+        { c: 10, r: 5, type: 'mirror', slash: 1 },
+        { c: 10, r: 3, type: 'mirror', slash: 0 },
+        { c: 8,  r: 3, type: 'crystal' },
+      ],
+    },
+    // Stage 4: Grandmaster Finale — 4 Crystals, 3 Splitters, 5 Voids, Double Crossover, 12 Mirrors (min 12 flips, unique)
+    {
+      name: 'Màn 4 · Tinh Bàn Đại Thư Viện',
+      cells: [
+        { c: 5,  r: 0, type: 'emitter', dir: 1 },
+        { c: 5,  r: 3, type: 'pillar' },
+        { c: 5,  r: 4, type: 'pillar' },
+        { c: 5,  r: 2, type: 'splitter' },
+        { c: 2,  r: 0, type: 'void' },
+        { c: 2,  r: 2, type: 'mirror', slash: 1 },
+        { c: 2,  r: 4, type: 'splitter' },
+        { c: 0,  r: 5, type: 'void' },
+        { c: 0,  r: 4, type: 'mirror', slash: 0 },
+        { c: 0,  r: 1, type: 'mirror', slash: 1 },
+        { c: 3,  r: 1, type: 'mirror', slash: 0 },
+        { c: 3,  r: 3, type: 'crystal' },
+        { c: 4,  r: 4, type: 'mirror', slash: 0 },
+        { c: 4,  r: 5, type: 'mirror', slash: 1 },
+        { c: 1,  r: 5, type: 'crystal' },
+        { c: 8,  r: 0, type: 'void' },
+        { c: 8,  r: 2, type: 'mirror', slash: 0 },
+        { c: 8,  r: 4, type: 'splitter' },
+        { c: 6,  r: 5, type: 'void' },
+        { c: 6,  r: 4, type: 'mirror', slash: 0 },
+        { c: 6,  r: 3, type: 'fixed',  slash: 0 },
+        { c: 9,  r: 3, type: 'mirror', slash: 0 },
+        { c: 9,  r: 5, type: 'crystal' },
+        { c: 10, r: 5, type: 'void' },
+        { c: 10, r: 4, type: 'mirror', slash: 1 },
+        { c: 10, r: 1, type: 'mirror', slash: 0 },
+        { c: 7,  r: 1, type: 'mirror', slash: 1 },
+        { c: 7,  r: 5, type: 'crystal' },
       ],
     },
   ];
@@ -7091,11 +7243,12 @@ window.CONFIG = {
         world: 2,
         title: 'Dệt Ánh Sáng',
         kind: 'Giải Đố Quang Học',
-        intro: 'Hãy xoay những chiếc gương viền vàng để dẫn tia sáng sao chiếu tới tất cả Pha Lê Đích cùng một lúc nhé!',
+        intro: 'Hãy xoay những chiếc gương viền vàng để dẫn tia sáng sao chiếu tới tất cả Pha Lê Đích cùng lúc — và tuyệt đối tránh chiếu trúng Tinh Thể Bóng Tối nhé!',
         how: [
           'Chạm hoặc nhấp vào ô Gương viền vàng bất kỳ để xoay góc 90° giữa / và \\.',
-          'Gương viền bạc được gắn cố định; Lăng Kính Chữ T sẽ tách một tia sáng thành hai tia vuông góc.',
-          'Thắp sáng mọi viên Pha Lê trên bàn cùng lúc qua cả 3 màn chơi nha!',
+          'Gương viền bạc gắn cố định; Lăng Kính Chữ T (┼) tách tia sáng thành hai hướng vuông góc.',
+          'Coi chừng Tinh Thể Tối màu tím đỏ (✖): nếu bất kỳ nhánh tia sáng nào chạm phải nó, mạch quang học sẽ bị nhiễu và không thể nạp sáng!',
+          'Thắp sáng toàn bộ Pha Lê Đích cùng lúc qua cả 4 màn thử thách để hoàn thành nha!',
         ],
         controls: 'Nhấp / Chạm vào gương viền vàng để xoay',
         replayable: true,
@@ -7110,15 +7263,17 @@ window.CONFIG = {
 
     _loadStage(idx) {
       this.stage = idx;
-      this.cols = 9; this.rows = 5; this.cs = 70;
+      this.cols = 11; this.rows = 6; this.cs = 56;
       this.ox = Math.floor((840 - this.cols * this.cs) / 2);
-      this.oy = 68;
+      this.oy = 66;
       this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
       this.crystals = [];
+      this.voids = [];
       for (const item of LIGHT_LEVELS[idx].cells) {
         const cell = Object.assign({ lit: false }, item);
         this.grid[item.r][item.c] = cell;
         if (cell.type === 'crystal') this.crystals.push(cell);
+        else if (cell.type === 'void') this.voids.push(cell);
       }
       this.charge = 0;
       this.cleared = false;
@@ -7131,7 +7286,9 @@ window.CONFIG = {
 
     hudText() {
       const litN = this.crystals.filter((c) => c.lit).length;
-      return `Màn: <b>${this.stage + 1}/3</b> · Pha lê: <b>${litN}/${this.crystals.length}</b> · Lượt xoay: <b>${this.moves}</b>`;
+      const voidHit = this.voids.some((v) => v.lit);
+      const warn = voidHit ? ' · <b style="color:#ff7a9e">⚠ Chạm Tinh Thể Tối!</b>' : '';
+      return `Màn: <b>${this.stage + 1}/${LIGHT_LEVELS.length}</b> · Pha lê: <b>${litN}/${this.crystals.length}</b> · Lượt xoay: <b>${this.moves}</b>${warn}`;
     }
 
     _cellCenter(c, r) {
@@ -7140,6 +7297,7 @@ window.CONFIG = {
 
     _traceBeams() {
       for (const cr of this.crystals) cr.lit = false;
+      for (const vd of this.voids) vd.lit = false;
       this.segments = [];
       this.hits = [];
       const visited = new Set();
@@ -7158,14 +7316,13 @@ window.CONFIG = {
         const p0 = this._cellCenter(cc, rr);
         let sx = p0.x, sy = p0.y;
 
-        for (let step = 0; step < 32; step++) {
+        for (let step = 0; step < 48; step++) {
           const nc = cc + DIR_DX[dir], nr = rr + DIR_DY[dir];
           const key = `${cc},${rr},${dir}`;
           if (visited.has(key)) break;
           visited.add(key);
 
           if (nc < 0 || nc >= this.cols || nr < 0 || nr >= this.rows) {
-            const ex = sx + DIR_DX[dir] * (this.cs * 0.5 + (Math.abs(nc - cc) + Math.abs(nr - rr) - 1) * this.cs);
             const pEdge = this._cellCenter(cc, rr);
             this.segments.push({ x1: sx, y1: sy, x2: pEdge.x + DIR_DX[dir] * this.cs * 0.5, y2: pEdge.y + DIR_DY[dir] * this.cs * 0.5 });
             break;
@@ -7177,14 +7334,20 @@ window.CONFIG = {
           if (!cell) continue;
 
           if (cell.type === 'pillar' || cell.type === 'emitter') {
-            this.segments.push({ x1: sx, y1: sy, x2: pc.x - DIR_DX[dir] * 18, y2: pc.y - DIR_DY[dir] * 18 });
-            this.hits.push({ x: pc.x - DIR_DX[dir] * 18, y: pc.y - DIR_DY[dir] * 18 });
+            this.segments.push({ x1: sx, y1: sy, x2: pc.x - DIR_DX[dir] * 15, y2: pc.y - DIR_DY[dir] * 15 });
+            this.hits.push({ x: pc.x - DIR_DX[dir] * 15, y: pc.y - DIR_DY[dir] * 15 });
             break;
           }
           if (cell.type === 'crystal') {
             cell.lit = true;
             this.segments.push({ x1: sx, y1: sy, x2: pc.x, y2: pc.y });
             this.hits.push({ x: pc.x, y: pc.y, crystal: true });
+            break;
+          }
+          if (cell.type === 'void') {
+            cell.lit = true;
+            this.segments.push({ x1: sx, y1: sy, x2: pc.x, y2: pc.y, cursed: true });
+            this.hits.push({ x: pc.x, y: pc.y, cursed: true });
             break;
           }
           if (cell.type === 'mirror' || cell.type === 'fixed') {
@@ -7221,13 +7384,17 @@ window.CONFIG = {
       } else if (cell.type === 'fixed') {
         G.audio.sfx('error');
         G.ui.toast('Gương viền bạc được gắn cố định rồi cậu ơi!', { time: 1400 });
+      } else if (cell.type === 'void') {
+        G.audio.sfx('error');
+        G.ui.toast('Tinh Thể Tối! Đừng để bất kỳ tia sáng nào chiếu trúng nó nhé!', { time: 1600 });
       }
     }
 
     playUpdate(dt) {
-      const allLit = this.crystals.length > 0 && this.crystals.every((c) => c.lit);
+      const voidHit = this.voids.some((v) => v.lit);
+      const allLit = this.crystals.length > 0 && this.crystals.every((c) => c.lit) && !voidHit;
       if (allLit && !this.cleared) {
-        this.charge = Math.min(1, this.charge + dt * 2.0); // 0.5s hold
+        this.charge = Math.min(1, this.charge + dt * 1.85);
         if (Math.random() < 0.4) {
           const b = this._board();
           for (const cr of this.crystals) {
@@ -7249,9 +7416,9 @@ window.CONFIG = {
             } else {
               this.finish({
                 win: true,
-                score: Math.max(100, 300 - this.moves * 3),
+                score: Math.max(120, 420 - this.moves * 3),
                 title: 'Lăng Kính Đã Khớp Sáng!',
-                text: 'Ánh sao đã chảy trong trẻo qua những chiếc đèn lồng trên cao của Thư Viện Suy Tư!',
+                text: 'Ánh sao đã vượt qua mọi Tinh Thể Bóng Tối và chảy trong trẻo khắp Thư Viện Suy Tư!',
                 firstRewards: [{ type: 'crystals', n: 18 }],
               });
             }
@@ -7264,7 +7431,8 @@ window.CONFIG = {
       // Subtle spark particles at mirror hit points
       if (this.hits.length && Math.random() < 0.25) {
         const h = U.pick(this.hits), b = this._board(), vp = b.toView(h.x, h.y);
-        this.ps.emit(vp.x, vp.y, { count: 1, color: h.crystal ? '#ffd36b' : '#9fe8ff', speed: [12, 36], life: 0.35, size: 2, shape: 'star', glow: true });
+        const col = h.cursed ? '#ff5f8f' : h.crystal ? '#ffd36b' : '#9fe8ff';
+        this.ps.emit(vp.x, vp.y, { count: 1, color: col, speed: [12, 36], life: 0.35, size: 2, shape: 'star', glow: true });
       }
     }
 
@@ -7277,14 +7445,17 @@ window.CONFIG = {
       ctx.save();
       b.apply(ctx);
 
+      const voidHit = this.voids.some((v) => v.lit);
       ctx.fillStyle = '#1b143b'; Art.roundRect(ctx, 18, 16, 804, 428, 16); ctx.fill();
-      ctx.strokeStyle = '#8d74c8'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = voidHit ? '#ff6f98' : '#8d74c8'; ctx.lineWidth = 3; ctx.stroke();
       Art.text(ctx, LIGHT_LEVELS[this.stage].name, 420, 40, { size: 15, color: '#ffe8a8', weight: 800 });
 
-      // Charge bar when all crystals lit
+      // Charge bar when all crystals lit (or overload warning when void hit)
       if (this.charge > 0) {
         ctx.fillStyle = '#2d2259'; Art.roundRect(ctx, 620, 30, 160, 14, 7); ctx.fill();
         ctx.fillStyle = '#9ff0c4'; Art.roundRect(ctx, 620, 30, 160 * this.charge, 14, 7); ctx.fill();
+      } else if (voidHit) {
+        Art.text(ctx, '⚠ Tia sáng chạm Tinh Thể Tối!', 700, 40, { size: 11.5, color: '#ff7a9e', weight: 800 });
       }
 
       // Draw Grid Cells
@@ -7292,7 +7463,7 @@ window.CONFIG = {
         for (let c = 0; c < this.cols; c++) {
           const x = this.ox + c * this.cs, y = this.oy + r * this.cs;
           ctx.fillStyle = (r + c) % 2 ? '#241b4d' : '#201845';
-          Art.roundRect(ctx, x + 2, y + 2, this.cs - 4, this.cs - 4, 8); ctx.fill();
+          Art.roundRect(ctx, x + 1.5, y + 1.5, this.cs - 3, this.cs - 3, 7); ctx.fill();
           ctx.strokeStyle = 'rgba(170,150,255,0.16)'; ctx.lineWidth = 1; ctx.stroke();
         }
       }
@@ -7302,14 +7473,14 @@ window.CONFIG = {
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
       for (const seg of this.segments) {
-        ctx.strokeStyle = 'rgba(110, 210, 255, 0.28)'; ctx.lineWidth = 14;
+        ctx.strokeStyle = seg.cursed ? 'rgba(255, 80, 140, 0.35)' : 'rgba(110, 210, 255, 0.28)'; ctx.lineWidth = 12;
         ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
-        ctx.strokeStyle = 'rgba(180, 240, 255, 0.65)'; ctx.lineWidth = 6;
+        ctx.strokeStyle = seg.cursed ? 'rgba(255, 130, 185, 0.78)' : 'rgba(180, 240, 255, 0.65)'; ctx.lineWidth = 5.2;
         ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
+        ctx.strokeStyle = seg.cursed ? '#ffd0e2' : '#ffffff'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
       }
-      for (const h of this.hits) Art.glow(ctx, h.x, h.y, 18, '#9fe8ff', 0.55);
+      for (const h of this.hits) Art.glow(ctx, h.x, h.y, 16, h.cursed ? '#ff5f8f' : '#9fe8ff', 0.58);
       ctx.restore();
 
       // Draw Cell Objects
@@ -7321,41 +7492,51 @@ window.CONFIG = {
           ctx.save(); ctx.translate(pc.x, pc.y);
           if (cell.type === 'emitter') {
             ctx.rotate(cell.dir * (Math.PI / 2));
-            Art.glow(ctx, 10, 0, 24, '#9fe8ff', 0.6);
-            ctx.fillStyle = '#c8964e'; Art.roundRect(ctx, -20, -16, 34, 32, 8); ctx.fill();
-            ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.arc(12, 0, 9, 0, TAU); ctx.fill();
+            Art.glow(ctx, 8, 0, 20, '#9fe8ff', 0.6);
+            ctx.fillStyle = '#c8964e'; Art.roundRect(ctx, -17, -13, 28, 26, 7); ctx.fill();
+            ctx.fillStyle = '#9fe8ff'; ctx.beginPath(); ctx.arc(10, 0, 7.5, 0, TAU); ctx.fill();
           } else if (cell.type === 'pillar') {
-            ctx.fillStyle = '#4a4168'; Art.roundRect(ctx, -22, -22, 44, 44, 8); ctx.fill();
+            ctx.fillStyle = '#4a4168'; Art.roundRect(ctx, -18, -18, 36, 36, 7); ctx.fill();
             ctx.strokeStyle = '#736899'; ctx.lineWidth = 2; ctx.stroke();
-            ctx.fillStyle = '#362e50'; Art.roundRect(ctx, -14, -14, 28, 28, 4); ctx.fill();
+            ctx.fillStyle = '#362e50'; Art.roundRect(ctx, -11, -11, 22, 22, 4); ctx.fill();
           } else if (cell.type === 'crystal') {
-            if (cell.lit) Art.glow(ctx, 0, 0, 38, '#ffd36b', 0.75);
-            Art.crystal(ctx, 0, 0, 14, cell.lit ? '#ffd36b' : '#6e7da8', this.t, cell.lit);
+            if (cell.lit) Art.glow(ctx, 0, 0, 32, '#ffd36b', 0.78);
+            Art.crystal(ctx, 0, 0, 12, cell.lit ? '#ffd36b' : '#6e7da8', this.t, cell.lit);
+          } else if (cell.type === 'void') {
+            const pulse = cell.lit ? 0.65 + 0.3 * Math.sin(this.t * 14) : 0.28;
+            Art.glow(ctx, 0, 0, cell.lit ? 30 : 20, '#ff3f7f', pulse);
+            ctx.fillStyle = cell.lit ? 'rgba(255, 70, 130, 0.28)' : 'rgba(90, 30, 95, 0.45)';
+            ctx.beginPath(); ctx.arc(0, 0, 19, 0, TAU); ctx.fill();
+            ctx.strokeStyle = cell.lit ? '#ff6f9f' : '#9c4b9e';
+            ctx.lineWidth = cell.lit ? 2.4 : 1.6;
+            ctx.stroke();
+            Art.crystal(ctx, 0, 0, 10.5, cell.lit ? '#ff4d7e' : '#58286e', this.t, false);
+            Art.text(ctx, '✖', 0, 0.5, { size: 10, color: cell.lit ? '#fff0f5' : '#ffb3d1', weight: 800 });
           } else if (cell.type === 'mirror' || cell.type === 'fixed') {
             const rot = cell.slash === 0 ? -Math.PI / 4 : Math.PI / 4;
             ctx.fillStyle = cell.type === 'mirror' ? 'rgba(255,211,107,0.13)' : 'rgba(190,205,230,0.12)';
-            ctx.beginPath(); ctx.arc(0, 0, 25, 0, TAU); ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.fill();
             ctx.strokeStyle = cell.type === 'mirror' ? '#ffd36b' : '#9aa8c7';
-            ctx.lineWidth = cell.type === 'mirror' ? 2 : 1.8;
+            ctx.lineWidth = cell.type === 'mirror' ? 1.9 : 1.6;
             if (cell.type === 'fixed') ctx.setLineDash([4, 4]);
             ctx.stroke(); ctx.setLineDash([]);
             ctx.rotate(rot);
             ctx.fillStyle = cell.type === 'mirror' ? '#d99a38' : '#7f8ca8';
-            Art.roundRect(ctx, -22, -5, 44, 10, 4); ctx.fill();
-            ctx.fillStyle = '#d8f6ff'; ctx.fillRect(-19, -2.5, 38, 5);
+            Art.roundRect(ctx, -18, -4.2, 36, 8.4, 3.5); ctx.fill();
+            ctx.fillStyle = '#d8f6ff'; ctx.fillRect(-15.5, -2.1, 31, 4.2);
           } else if (cell.type === 'splitter') {
-            Art.glow(ctx, 0, 0, 26, '#d6b8ff', 0.5);
+            Art.glow(ctx, 0, 0, 22, '#d6b8ff', 0.5);
             ctx.fillStyle = 'rgba(195,165,255,0.85)';
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(20, 0); ctx.lineTo(0, 20); ctx.lineTo(-20, 0); ctx.closePath();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(0, -16.5); ctx.lineTo(16.5, 0); ctx.lineTo(0, 16.5); ctx.lineTo(-16.5, 0); ctx.closePath();
             ctx.fill(); ctx.stroke();
-            Art.text(ctx, '┼', 0, 0, { size: 15, color: '#2a1f4a', weight: 800 });
+            Art.text(ctx, '┼', 0, 0, { size: 13.5, color: '#2a1f4a', weight: 800 });
           }
           ctx.restore();
         }
       }
 
-      Art.text(ctx, 'Chạm vào gương viền vàng để xoay 90° · Lăng Kính Chữ T (┼) tách tia sáng thành hai hướng!', 420, 430, { size: 11, color: '#d4c6ff' });
+      Art.text(ctx, 'Xoay gương vàng 90° · Lăng Kính (┼) tách 2 tia · Tránh chiếu trúng Tinh Thể Tối (✖)!', 420, 424, { size: 11, color: '#d4c6ff' });
       ctx.restore();
     }
   }
@@ -9530,6 +9711,7 @@ window.CONFIG = {
   class StarRunnerScene extends G.MinigameScene {
     constructor() {
       super();
+      this.hostAuthoritative = true;
       this.music = 'crystal';
       this.controls = { joystick: false, jump: true, action: true, jumpLabel: 'Nhảy', actionLabel: 'Trượt' };
       this.meta = {
@@ -9667,9 +9849,12 @@ window.CONFIG = {
     }
 
     onPointerDown(vx, vy) {
-      if (this.phase !== 'play' || vy < 48) return;
+      if (this.phase !== 'play' || (G.coop && G.coop.mgFollower)) return;
+      const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
+      const lp = b.toLocal(vx, vy);
+      if (lp.y < 0 && vy < 48) return;
       this._ptrDown = { x: vx, y: vy, swiped: false };
-      if (vx < G.view.w * 0.5) {
+      if (lp.x < this.BW * 0.5) {
         this._doJump();
       } else {
         this._ptrSlide = true;
@@ -9678,7 +9863,7 @@ window.CONFIG = {
       }
     }
     onPointerMove(vx, vy) {
-      if (this.phase !== 'play' || !this._ptrDown) return;
+      if (this.phase !== 'play' || (G.coop && G.coop.mgFollower) || !this._ptrDown) return;
       if (!this._ptrDown.swiped && vy - this._ptrDown.y > 28) {
         this._ptrDown.swiped = true;
         this._ptrSlide = true;
@@ -9697,7 +9882,111 @@ window.CONFIG = {
       return `<span>${hearts}</span><span>${m} / 1400m</span><span>💎 ${this.crystalsGot}</span>`;
     }
 
+    _guestUpdate(dt) {
+      if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 24);
+      const dx = this.speed * dt;
+      this.dist += dx;
+      this.walk += dt * (this.speed * 0.036);
+      this.vy += 1420 * dt;
+      this.py = Math.min(this.groundY, this.py + this.vy * dt);
+      if (this.py >= this.groundY) this.vy = 0;
+      for (const o of this.obstacles) o.x -= dx;
+      for (const p of this.pickups) p.x -= dx;
+      this.nextSpawnX -= dx;
+    }
+
+    exportSyncState() {
+      return {
+        dist: Math.round(this.dist * 10) / 10,
+        speed: Math.round(this.speed),
+        hp: this.hp,
+        shield: this.shield,
+        invuln: +this.invuln.toFixed(2),
+        crystalsGot: this.crystalsGot,
+        score: this.score,
+        shake: +this.shake.toFixed(1),
+        px: Math.round(this.px),
+        py: Math.round(this.py * 10) / 10,
+        vy: Math.round(this.vy),
+        jumpsLeft: this.jumpsLeft,
+        sliding: this.sliding ? 1 : 0,
+        walk: +this.walk.toFixed(2),
+        nsx: Math.round(this.nextSpawnX * 10) / 10,
+        seg: this.segIdx,
+        st: +this.slideTimer.toFixed(2),
+        obs: this.obstacles.map((o) => ({
+          t: o.type,
+          x: Math.round(o.x * 10) / 10,
+          w: o.w,
+          h: o.h,
+          c: o.clearH,
+          hit: o.hit ? 1 : 0,
+          u: o.used ? 1 : 0,
+        })),
+        pks: this.pickups
+          .filter((p) => !p.taken)
+          .map((p) => ({
+            t: p.type,
+            x: Math.round(p.x * 10) / 10,
+            y: Math.round(p.y),
+            col: p.col,
+          })),
+      };
+    }
+
+    importSyncState(st) {
+      if (!st) return;
+      const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
+      if (st.hp < this.hp) {
+        G.audio.sfx('hurt');
+        const vp = b.toView(this.px, this.py - 24);
+        G.FX.burst(this.ps, vp.x, vp.y, ['#ff6f9f', '#ffd36b'], 18);
+      } else if (st.hp > this.hp) {
+        G.audio.sfx('heal');
+      }
+      if (st.crystalsGot > this.crystalsGot) {
+        G.audio.sfx('crystal', { pitch: 1 + (st.crystalsGot % 6) * 0.05, gap: 0.02 });
+      }
+      if (st.vy < -400 && this.vy >= -200) {
+        G.audio.sfx('jump', { pitch: st.vy < -650 ? 1.45 : st.jumpsLeft === 1 ? 1 : 1.22, gap: 0.04 });
+      }
+      this.dist = st.dist;
+      this.speed = st.speed;
+      this.hp = st.hp;
+      this.shield = st.shield;
+      this.invuln = st.invuln;
+      this.crystalsGot = st.crystalsGot;
+      this.score = st.score;
+      this.shake = Math.max(this.shake, st.shake || 0);
+      this.px = st.px;
+      this.py = st.py;
+      this.vy = st.vy;
+      this.jumpsLeft = st.jumpsLeft;
+      this.sliding = !!st.sliding;
+      this.walk = st.walk;
+      if (st.nsx != null) this.nextSpawnX = st.nsx;
+      if (st.seg != null) this.segIdx = st.seg;
+      if (st.st != null) this.slideTimer = st.st;
+      this._ptrDown = null;
+      this._ptrSlide = false;
+      if (Array.isArray(st.obs)) {
+        this.obstacles = st.obs.map((o) => ({
+          type: o.t, x: o.x, w: o.w, h: o.h, clearH: o.c, hit: !!o.hit, used: !!o.u,
+        }));
+      }
+      if (Array.isArray(st.pks)) {
+        this.pickups = st.pks.map((p) => ({
+          type: p.t, x: p.x, y: p.y, col: p.col, taken: false,
+        }));
+      }
+    }
+
     playUpdate(dt) {
+      if (G.coop && G.coop.mgFollower) {
+        this._guestUpdate(dt);
+        return;
+      }
       const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
       if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 24);
@@ -9833,17 +10122,20 @@ window.CONFIG = {
       if (this.dist >= this.goalDist) {
         const vp = b.toView(this.px + 40, this.py - 30);
         G.FX.confetti(this.ps, vp.x, vp.y, 65);
+        const alreadyDone = !!(G.progress && G.progress.mg && G.progress.mg(this.meta.id).done);
         const bonusCrystals = Math.min(12, Math.floor(this.crystalsGot / 5));
-        if (bonusCrystals > 0) G.inv.add('crystals', bonusCrystals);
         const finalScore = 1400 + this.crystalsGot * 10 + this.hp * 50;
         this.finish({
           win: true,
           score: finalScore,
           title: 'Chinh Phục Đường Hầm Lăng Kính!',
           text: 'Bạn và {companion} đã lướt trọn 1.400m đến tận Phong Ấn Xanh Ngọc rồi nè!',
-          lines: [`Pha lê thu được: ${this.crystalsGot}` + (bonusCrystals ? ` (+${bonusCrystals} thưởng thêm!)` : ''), `Trái tim còn lại: ${this.hp}/${this.maxHp}`],
-          firstRewards: [{ type: 'crystals', n: 18 }, { type: 'keys', n: 1 }],
-          replayRewards: [{ type: 'crystals', n: 6 }],
+          lines: [
+            `Pha lê thu được trên đường: ${this.crystalsGot}` + (!alreadyDone && bonusCrystals ? ` (+${bonusCrystals} thưởng lần đầu!)` : ''),
+            `Trái tim còn lại: ${this.hp}/${this.maxHp}`,
+          ],
+          firstRewards: [{ type: 'crystals', n: 18 + bonusCrystals }, { type: 'keys', n: 1 }],
+          replayRewards: [],
         });
       }
     }
@@ -10040,6 +10332,7 @@ window.CONFIG = {
   class CrystalEscapeScene extends G.MinigameScene {
     constructor() {
       super();
+      this.hostAuthoritative = true;
       this.music = 'crystal';
       this.controls = { joystick: true, jump: true, action: false, jumpLabel: 'Lướt' };
       this.meta = {
@@ -10095,7 +10388,7 @@ window.CONFIG = {
     }
 
     onPointerDown(vx, vy) {
-      if (this.phase !== 'play' || G.input.virt.active || vy < 48) return;
+      if (this.phase !== 'play' || G.input.virt.active || vy < 48 || (G.coop && G.coop.mgFollower)) return;
       const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
       const lp = b.toLocal(vx, vy);
       if (lp.x >= 0 && lp.x <= this.BW && lp.y >= 0 && lp.y <= this.BH) {
@@ -10103,7 +10396,7 @@ window.CONFIG = {
       }
     }
     onPointerMove(vx, vy) {
-      if (this.phase !== 'play' || !this._ptrTarget || G.input.virt.active) return;
+      if (this.phase !== 'play' || !this._ptrTarget || G.input.virt.active || (G.coop && G.coop.mgFollower)) return;
       const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
       this._ptrTarget = b.toLocal(vx, vy);
     }
@@ -10136,7 +10429,53 @@ window.CONFIG = {
       return `<span>${hearts}</span><span>⏱️ ${Math.max(0, this.timeLeft).toFixed(1)}s</span><span>${dashTxt}</span>`;
     }
 
+    /* ---- Co-op: máy đang điều khiển mô phỏng, máy kia chỉ hiển thị lại ---- */
+    _syncKeys() {
+      return ['timeLeft', 'hp', 'invuln', 'shake', 'orbsGot', 'px', 'py', 'vx', 'vy', 'dir', 'walk',
+        'dashTime', 'dashCd', 'dashDx', 'dashDy', 'shards', 'beams', 'rings', 'orbs',
+        'shardTimer', 'beamTimer', 'ringTimer', 'orbTimer'];
+    }
+    exportSyncState() {
+      return G.coop.snap(this, this._syncKeys());
+    }
+    importSyncState(st) {
+      if (!st) return;
+      const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
+      if (st.hp < this.hp) {
+        G.audio.sfx('hurt');
+        const vp = b.toView(this.px, this.py - 18);
+        G.FX.burst(this.ps, vp.x, vp.y, ['#ff6f9f', '#ffd36b'], 20);
+      } else if (st.hp > this.hp) {
+        G.audio.sfx('heal');
+      }
+      if (st.orbsGot > this.orbsGot) G.audio.sfx('star');
+      G.coop.applySnap(this, st, this._syncKeys());
+      this._ptrTarget = null;
+    }
+    _guestUpdate(dt) {
+      if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 24);
+      if (this.dashCd > 0) this.dashCd = Math.max(0, this.dashCd - dt);
+      if (this.dashTime > 0) this.dashTime = Math.max(0, this.dashTime - dt);
+      this.px = U.clamp(this.px + this.vx * dt, this.padX, this.BW - this.padX);
+      this.py = U.clamp(this.py + this.vy * dt, this.padY + 18, this.BH - this.padY);
+      const spd = Math.hypot(this.vx, this.vy);
+      if (spd > 15) this.walk += dt * (7 + spd * 0.03);
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
+      for (const s of this.shards) s.t += dt;
+      for (const bm of this.beams) bm.t += dt;
+      for (const rg of this.rings) {
+        rg.t += dt;
+        if (rg.t >= rg.warnDur) rg.r += rg.speed * dt;
+      }
+      for (const o of this.orbs) o.life -= dt;
+    }
+
     playUpdate(dt) {
+      if (G.coop && G.coop.mgFollower) {
+        this._guestUpdate(dt);
+        return;
+      }
       const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
       if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 24);
@@ -10353,7 +10692,7 @@ window.CONFIG = {
           text: 'Phòng Sóng Pha Lê đã dịu lại, và Phong Ấn Hồng Ngọc vỡ tan thành ngàn tia sáng lung linh!',
           lines: [`Ngọc Thời Gian/Hồi Phục đã nhặt: ${this.orbsGot}`, `Trái tim còn lại: ${this.hp}/${this.maxHp}`],
           firstRewards: [{ type: 'crystals', n: 18 }],
-          replayRewards: [{ type: 'crystals', n: 6 }],
+          replayRewards: [],
         });
       }
     }
@@ -10529,6 +10868,7 @@ window.CONFIG = {
   class TinyGuardianBossScene extends G.MinigameScene {
     constructor() {
       super();
+      this.hostAuthoritative = true;
       this.music = 'boss';
       this.controls = { joystick: true, jump: true, action: true, jumpLabel: 'Lướt', actionLabel: 'Tấn công' };
       this.meta = {
@@ -10603,7 +10943,7 @@ window.CONFIG = {
     }
 
     onPointerDown(vx, vy) {
-      if (this.phase !== 'play' || vy < 48) return;
+      if (this.phase !== 'play' || vy < 48 || (G.coop && G.coop.mgFollower)) return;
       const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
       const lp = b.toLocal(vx, vy);
       // Tapping directly on stunned boss strikes (or walks up to strike)!
@@ -10620,7 +10960,7 @@ window.CONFIG = {
       }
     }
     onPointerMove(vx, vy) {
-      if (this.phase !== 'play' || !this._ptrTarget || this._ptrTarget.autoStrike || G.input.virt.active) return;
+      if (this.phase !== 'play' || !this._ptrTarget || this._ptrTarget.autoStrike || G.input.virt.active || (G.coop && G.coop.mgFollower)) return;
       const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
       this._ptrTarget = b.toLocal(vx, vy);
     }
@@ -10753,7 +11093,68 @@ window.CONFIG = {
       return `<span>${hearts}</span><span>HP Vệ Thần: ${this.bossHp}%</span><span>${dashTxt}</span>`;
     }
 
+    /* ---- Co-op: máy đang điều khiển mô phỏng, máy kia chỉ hiển thị lại ---- */
+    _syncKeys() {
+      return ['hp', 'invuln', 'shake', 'px', 'py', 'vx', 'vy', 'dir', 'walk', 'dashTime', 'dashCd', 'dashDx', 'dashDy',
+        'strikeCd', 'slashFx', 'bossHp', 'enraged', 'bx', 'by', 'bossFlash', 'bState', 'bTimer', 'atkStep',
+        'stunStrikes', 'atkIndex', '_shellBroken', 'fist', 'rainDrops', 'sweep', 'cross', 'shards', 'bolts', 'shockwaves'];
+    }
+    exportSyncState() {
+      return G.coop.snap(this, this._syncKeys());
+    }
+    importSyncState(st) {
+      if (!st) return;
+      const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
+      if (st.hp < this.hp) {
+        G.audio.sfx('hurt');
+        const vp = b.toView(this.px, this.py - 18);
+        G.FX.burst(this.ps, vp.x, vp.y, ['#ff6f9f', '#ffd36b'], 20);
+      } else if (st.hp > this.hp) {
+        G.audio.sfx('heal');
+      }
+      if (st.bossHp < this.bossHp) {
+        G.audio.sfx('bossHit');
+        const vp = b.toView(st.bx, st.by);
+        G.FX.burst(this.ps, vp.x, vp.y, ['#ffd36b', '#ff9ec7', '#9fe8ff'], 24);
+      }
+      if (st.bState !== this.bState) {
+        if (st.bState === 'enrage') G.audio.sfx('bossRoar');
+        else if (st.bState === 'defeating') G.audio.sfx('explode');
+      }
+      if (st._shellBroken && !this._shellBroken) G.audio.sfx('victory');
+      G.coop.applySnap(this, st, this._syncKeys());
+      this._ptrTarget = null;
+    }
+    _guestUpdate(dt) {
+      if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 24);
+      if (this.dashCd > 0) this.dashCd = Math.max(0, this.dashCd - dt);
+      if (this.strikeCd > 0) this.strikeCd = Math.max(0, this.strikeCd - dt);
+      if (this.slashFx > 0) this.slashFx = Math.max(0, this.slashFx - dt);
+      if (this.bossFlash > 0) this.bossFlash = Math.max(0, this.bossFlash - dt);
+      if (this.dashTime > 0) this.dashTime = Math.max(0, this.dashTime - dt);
+      this.px = U.clamp(this.px + this.vx * dt, 48, this.BW - 48);
+      this.py = U.clamp(this.py + this.vy * dt, 110, this.BH - 38);
+      if (Math.hypot(this.vx, this.vy) > 15) this.walk += dt * 9;
+      this.bTimer += dt;
+      for (const bl of this.bolts) { bl.x += bl.vx * dt; bl.y += bl.vy * dt; }
+      for (const sw of this.shockwaves) sw.r += 235 * dt;
+      for (const d of this.rainDrops) d.t += dt;
+      if (this.sweep) {
+        this.sweep.t += dt;
+        if (this.sweep.phase === 'fire') {
+          const k = U.clamp(this.sweep.t / 1.4, 0, 1);
+          this.sweep.a = U.lerp(this.sweep.startA, this.sweep.endA, G.Ease.inOutSine(k));
+        }
+      }
+      if (this.cross) this.cross.t += dt;
+    }
+
     playUpdate(dt) {
+      if (G.coop && G.coop.mgFollower) {
+        this._guestUpdate(dt);
+        return;
+      }
       const b = G.fitBox(this.BW, this.BH, 10, 44, 10);
       if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 24);
@@ -10887,7 +11288,7 @@ window.CONFIG = {
             text: 'Bộ giáp đá khổng lồ vỡ tan — để lộ ra một người bạn sỏi pha lê tí hon siêu đáng yêu!',
             lines: [`Trái tim còn lại: ${this.hp}/${this.maxHp}`, 'Viên Ngọc Sức Mạnh lại tỏa sáng rực rỡ rồi nè!'],
             firstRewards: [{ type: 'crystals', n: 25 }],
-            replayRewards: [{ type: 'crystals', n: 8 }],
+            replayRewards: [],
           });
         }
         return;
@@ -16414,6 +16815,7 @@ window.CONFIG = {
   class FinalTrialScene extends G.MinigameScene {
     constructor() {
       super();
+      this.hostAuthoritative = true;
       this.controls = { joystick: true, jump: true, action: true, jumpLabel: 'Lướt', actionLabel: 'Tương tác' };
       this.music = 'boss';
       this.meta = {
@@ -16453,13 +16855,41 @@ window.CONFIG = {
       this._setupStage(this.checkpointStage || 1);
     }
 
-    restartFromCheckpoint() {
+    restartFromCheckpoint(fromRemote) {
+      if (this.phase === 'play') return;
+      if (!fromRemote && G.coop && G.coop.connected && !G.coop._applying) {
+        G.coop.send({ t: 'mg_op', op: 'checkpoint_retry' });
+      }
+      if (G.coop && G.coop._resetMgAuth) G.coop._resetMgAuth();
       this.ps.clear();
       this.initGame();
       this.phase = 'play';
       G.ui.mgBar(this, true);
       G.ui.applySceneChrome(this);
       G.ui.mgBar(this, true);
+    }
+
+    _openCheckpointModal(stage) {
+      if (this.phase === 'checkpoint') return;
+      if (stage) {
+        this.stage = stage;
+        this.checkpointStage = stage;
+      }
+      this.hearts = 0;
+      this.phase = 'checkpoint';
+      G.ui.mgBar(this, false);
+      G.audio.sfx('fail');
+      const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
+      G.ui.modal({
+        title: `Chặng ${this.stage} — Nghỉ Một Chút Nhé!`,
+        body: `<p style="text-align:center">${U.escape(cname)}: "Tiến độ ở <b>Chặng ${this.stage}</b> đã được giữ nguyên rồi! Mình thử lại ngay nhé?"</p>`,
+        closable: false,
+        cls: 'mg small',
+        buttons: [
+          { label: 'Rời khỏi', onClick: () => this.leave(false) },
+          { label: 'Thử lại chặng này', primary: true, onClick: () => this.restartFromCheckpoint() },
+        ],
+      });
     }
 
     _setupStage(num) {
@@ -16506,6 +16936,7 @@ window.CONFIG = {
       } else {
         // Stage 3: Harmony & Reflex — Awakening the Five Gems
         this.gemsAwakened = 0;
+        this._orbAngle = 0;
         this.gemPads = [1, 2, 3, 4, 5].map((w, i) => ({
           world: w,
           baseA: -Math.PI / 2 + (i * TAU) / 5,
@@ -16568,21 +16999,10 @@ window.CONFIG = {
       G.FX.burst(this.ps, vp.x, vp.y, ['#ff6f9f', '#ffd36b'], 16);
 
       if (this.hearts <= 0) {
-        // Stage checkpoint modal with explicit "Retry Stage" button!
-        this.phase = 'checkpoint';
-        G.ui.mgBar(this, false);
-        G.audio.sfx('fail');
-        const cname = (window.CONFIG && CONFIG.companionName) || 'Cúnn';
-        G.ui.modal({
-          title: `Chặng ${this.stage} — Nghỉ Một Chút Nhé!`,
-          body: `<p style="text-align:center">${U.escape(cname)}: "Tiến độ ở <b>Chặng ${this.stage}</b> đã được giữ nguyên rồi! Mình thử lại ngay nhé?"</p>`,
-          closable: false,
-          cls: 'mg small',
-          buttons: [
-            { label: 'Rời khỏi', onClick: () => this.leave(false) },
-            { label: 'Thử lại chặng này', primary: true, onClick: () => this.restartFromCheckpoint() },
-          ],
-        });
+        if (G.coop && G.coop.mgAuthority) {
+          G.coop.send({ t: 'mg_op', op: 'checkpoint', stage: this.stage });
+        }
+        this._openCheckpointModal(this.stage);
       }
     }
 
@@ -16646,7 +17066,7 @@ window.CONFIG = {
     }
 
     onPointerDown(vx, vy) {
-      if (this.phase !== 'play' || this.supernovaT > 0) return;
+      if (this.phase !== 'play' || (G.coop && G.coop.mgFollower) || this.supernovaT > 0) return;
       const b = this._board();
       const p = b.toLocal(vx, vy);
       if (this.stage === 1) {
@@ -16704,7 +17124,209 @@ window.CONFIG = {
       return { pts, hitCrystal };
     }
 
+    _guestUpdate(dt) {
+      if (this.stageBannerT > 0) this.stageBannerT = Math.max(0, this.stageBannerT - dt);
+      if (this.shakeT > 0) this.shakeT = Math.max(0, this.shakeT - dt);
+      if (this.supernovaT > 0) {
+        this.supernovaT += dt;
+        return;
+      }
+      const p = this.pl;
+      if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
+      if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - dt);
+      if (p.dashT > 0) {
+        p.dashT = Math.max(0, p.dashT - dt);
+        p.z = Math.sin((p.dashT / 0.22) * Math.PI) * 16;
+      } else {
+        p.z = 0;
+      }
+      p.x = U.clamp(p.x + p.vx * dt, 130, 730);
+      p.y = U.clamp(p.y + p.vy * dt, 102, 404);
+      const ex = (p.x - 430) / 318, ey = (p.y - 252) / 168;
+      const em = Math.hypot(ex, ey);
+      if (em > 1) {
+        p.x = 430 + (ex / em) * 318;
+        p.y = 252 + (ey / em) * 168;
+      }
+      if (p.moving) p.walk += dt * 11;
+
+      if (this.stage === 1 && this.wisps) {
+        for (const w of this.wisps) {
+          w.a += w.sp * dt;
+          w.x = w.cx + Math.cos(w.a) * w.rx;
+          w.y = w.cy + Math.sin(w.a) * w.ry;
+        }
+      } else if (this.stage === 2) {
+        if (this.meteors) {
+          for (const m of this.meteors) {
+            if (m.warn > 0) m.warn = Math.max(0, m.warn - dt);
+            else if (m.boom > 0) m.boom = Math.max(0, m.boom - dt);
+          }
+        }
+        if (this.waves) {
+          for (const w of this.waves) {
+            if (w.warn > 0) w.warn = Math.max(0, w.warn - dt);
+            else if (w.sweep > 0) w.sweep = Math.max(0, w.sweep - dt);
+          }
+        }
+      } else if (this.stage === 3) {
+        this._updateGemPositions(dt);
+        if (this.feedbackT > 0) this.feedbackT = Math.max(0, this.feedbackT - dt);
+        this.ringProgress = (this.ringProgress + dt / 1.65) % 1;
+        if (this.ripples) {
+          for (const rp of this.ripples) rp.r += rp.sp * dt;
+        }
+      }
+    }
+
+    exportSyncState() {
+      const p = this.pl;
+      const st = {
+        stage: this.stage,
+        cp: this.checkpointStage,
+        hearts: this.hearts,
+        banner: +this.stageBannerT.toFixed(2),
+        nova: +this.supernovaT.toFixed(2),
+        shake: +this.shakeT.toFixed(2),
+        pl: {
+          x: Math.round(p.x * 10) / 10,
+          y: Math.round(p.y * 10) / 10,
+          vx: Math.round(p.vx),
+          vy: Math.round(p.vy),
+          dir: p.dir,
+          walk: +p.walk.toFixed(2),
+          m: p.moving ? 1 : 0,
+          z: Math.round(p.z * 10) / 10,
+          dt: +p.dashT.toFixed(2),
+          dc: +p.dashCd.toFixed(2),
+          inv: +p.invuln.toFixed(2),
+          ddx: +p.dx.toFixed(3),
+          ddy: +p.dy.toFixed(3),
+        },
+      };
+      if (this.stage === 1) {
+        st.po = this.prismOrder;
+        st.ps = this.prismStep;
+        st.pc = +this.prismCharge.toFixed(2);
+        st.oi = this.oracleIdx;
+        st.ot = +this.oracleTimer.toFixed(2);
+        st.ms = this.mirrors.map((m) => m.state);
+        st.wa = this.wisps.map((w) => +w.a.toFixed(3));
+      } else if (this.stage === 2) {
+        st.cc = this.coresCollected;
+        st.mt = +this.meteorTimer.toFixed(2);
+        st.wt = +this.waveTimer.toFixed(2);
+        st.cores = this.cores.map((c) => ({ x: Math.round(c.x), y: Math.round(c.y), r: c.r }));
+        st.mets = this.meteors.map((m) => ({
+          x: Math.round(m.x), y: Math.round(m.y), r: m.r,
+          w: +m.warn.toFixed(2), mw: m.maxWarn, b: +m.boom.toFixed(2),
+        }));
+        st.waves = this.waves.map((w) => ({
+          h: w.horiz ? 1 : 0, p: Math.round(w.pos),
+          w: +w.warn.toFixed(2), mw: w.maxWarn, s: +w.sweep.toFixed(2), hd: w.hitDone ? 1 : 0,
+        }));
+      } else if (this.stage === 3) {
+        st.ga = this.gemsAwakened;
+        st.rt = +this.rippleTimer.toFixed(2);
+        st.oa = +(this._orbAngle || 0).toFixed(3);
+        st.agi = this.activeGemIdx;
+        st.rp = +this.ringProgress.toFixed(3);
+        st.ft = this.feedbackTxt;
+        st.ftt = +this.feedbackT.toFixed(2);
+        st.am = this.gemPads.map((g) => (g.awakened ? 1 : 0));
+        st.rips = this.ripples.map((r) => ({ r: Math.round(r.r * 10) / 10, maxR: r.maxR, sp: r.sp }));
+      }
+      return st;
+    }
+
+    importSyncState(st) {
+      if (!st) return;
+      if (st.stage !== this.stage) {
+        G.audio.sfx('success');
+        this._setupStage(st.stage);
+      } else if (st.hearts < this.hearts) {
+        G.audio.sfx('hurt');
+        const b = this._board();
+        const vp = b.toView(this.pl.x, this.pl.y - 14);
+        G.FX.burst(this.ps, vp.x, vp.y, ['#ff6f9f', '#ffd36b'], 16);
+      }
+      this.checkpointStage = st.cp;
+      this.hearts = st.hearts;
+      this.stageBannerT = st.banner;
+      this.supernovaT = st.nova;
+      this.shakeT = Math.max(this.shakeT, st.shake || 0);
+      if (st.pl) {
+        const p = this.pl;
+        p.x = st.pl.x; p.y = st.pl.y; p.vx = st.pl.vx; p.vy = st.pl.vy;
+        p.dir = st.pl.dir; p.walk = st.pl.walk; p.moving = !!st.pl.m;
+        p.z = st.pl.z; p.dashT = st.pl.dt; p.dashCd = st.pl.dc; p.invuln = st.pl.inv;
+        if (st.pl.ddx != null) { p.dx = st.pl.ddx; p.dy = st.pl.ddy; }
+      }
+      if (this.stage === 1) {
+        if (Array.isArray(st.po)) this.prismOrder = st.po.slice();
+        if (st.ps > this.prismStep) G.audio.tone(587.33 + st.ps * 110, 0.45, 0.15);
+        this.prismStep = st.ps;
+        this.prismCharge = st.pc;
+        this.oracleIdx = st.oi;
+        if (st.ot != null) this.oracleTimer = st.ot;
+        if (Array.isArray(st.ms)) {
+          for (let i = 0; i < this.mirrors.length && i < st.ms.length; i++) {
+            if (this.mirrors[i].state !== st.ms[i]) G.audio.sfx('gear', { pitch: 1.2 });
+            this.mirrors[i].state = st.ms[i];
+          }
+        }
+        if (Array.isArray(st.wa)) {
+          for (let i = 0; i < this.wisps.length && i < st.wa.length; i++) {
+            const w = this.wisps[i];
+            w.a = st.wa[i];
+            w.x = w.cx + Math.cos(w.a) * w.rx;
+            w.y = w.cy + Math.sin(w.a) * w.ry;
+          }
+        }
+      } else if (this.stage === 2) {
+        if (st.cc > this.coresCollected) G.audio.sfx('star');
+        this.coresCollected = st.cc;
+        if (st.mt != null) { this.meteorTimer = st.mt; this.waveTimer = st.wt; }
+        if (Array.isArray(st.cores)) this.cores = st.cores.map((c) => ({ x: c.x, y: c.y, r: c.r }));
+        if (Array.isArray(st.mets)) {
+          this.meteors = st.mets.map((m) => ({
+            x: m.x, y: m.y, r: m.r, warn: m.w, maxWarn: m.mw, boom: m.b,
+          }));
+        }
+        if (Array.isArray(st.waves)) {
+          this.waves = st.waves.map((w) => ({
+            horiz: !!w.h, pos: w.p, warn: w.w, maxWarn: w.mw, sweep: w.s, hitDone: !!w.hd,
+          }));
+        }
+      } else if (this.stage === 3) {
+        if (st.ga > this.gemsAwakened) {
+          G.audio.tone(523.25 * Math.pow(2, (st.ga - 1) * 2 / 12), 0.55, 0.16);
+          G.audio.sfx('sparkle');
+        }
+        this.gemsAwakened = st.ga;
+        if (st.rt != null) this.rippleTimer = st.rt;
+        this._orbAngle = st.oa;
+        this.activeGemIdx = st.agi;
+        this.ringProgress = st.rp;
+        this.feedbackTxt = st.ft || '';
+        this.feedbackT = st.ftt || 0;
+        if (Array.isArray(st.am)) {
+          for (let i = 0; i < this.gemPads.length && i < st.am.length; i++) {
+            this.gemPads[i].awakened = !!st.am[i];
+          }
+        }
+        this._updateGemPositions(0);
+        if (Array.isArray(st.rips)) {
+          this.ripples = st.rips.map((r) => ({ r: r.r, maxR: r.maxR, sp: r.sp }));
+        }
+      }
+    }
+
     playUpdate(dt) {
+      if (G.coop && G.coop.mgFollower) {
+        this._guestUpdate(dt);
+        return;
+      }
       if (this.stageBannerT > 0) this.stageBannerT -= dt;
       if (this.shakeT > 0) this.shakeT -= dt;
 
@@ -16719,7 +17341,7 @@ window.CONFIG = {
             text: 'Trí Tuệ, Dũng Khí và Hòa Điệu hòa làm một — cả năm Viên Ngọc Thế Giới cùng tỏa sáng!',
             lines: ['Đã vượt qua cả 3 Chặng Thánh Đường!', 'Thiên Cầu Lớn đã sẵn sàng cho Đêm Kết Màn!'],
             firstRewards: [{ type: 'crystals', n: 25 }],
-            replayRewards: [{ type: 'crystals', n: 8 }],
+            replayRewards: [],
           });
         }
         return;
