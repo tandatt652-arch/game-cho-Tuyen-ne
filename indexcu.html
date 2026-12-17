@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="description" content="5 Months: The Little World We Built — Complete HTML5 Anniversary Adventure Game." />
-  <title>Tuyến chân dài</title>
+  <title>Tuyến ham ăn ham ngủ ham chơi</title>
   <style>
 /* 5 MONTHS: THE LITTLE WORLD WE BUILT — UI styles (mobile-first) */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #151034; overscroll-behavior: none; }
@@ -5954,10 +5954,28 @@ window.CONFIG = {
   /*  Mini-game: 'w1_mechanism' — Windmill Heart Mechanism              */
   /* ------------------------------------------------------------------ */
   const MECH_PARTS = [
-    { id: 'sun',    name: 'Bánh Răng Nắng', color: '#ffd36b', sub: '#c98a2c', sx: 300, sy: 175, targetRot: 1 },
-    { id: 'idler',  name: 'Bánh Răng Đồng', color: '#e8955b', sub: '#9e542a', sx: 430, sy: 270, targetRot: 2 },
-    { id: 'pulley', name: 'Ròng Rọc Gió',   color: '#9fe0b8', sub: '#458f68', sx: 545, sy: 165, targetRot: 0 },
-    { id: 'core',   name: 'Lõi Pha Lê',     color: '#9fe8ff', sub: '#5b8de0', sx: 635, sy: 275, targetRot: 3 },
+    { id: 'sun',    name: 'Bánh Răng Nắng', color: '#ffd36b', sub: '#c98a2c' },
+    { id: 'idler',  name: 'Bánh Răng Đồng', color: '#e8955b', sub: '#9e542a' },
+    { id: 'pulley', name: 'Ròng Rọc Gió',   color: '#9fe0b8', sub: '#458f68' },
+    { id: 'core',   name: 'Lõi Pha Lê',     color: '#9fe8ff', sub: '#5b8de0' },
+    { id: 'spring', name: 'Lò Xo Tinh Tú',  color: '#ff9ec7', sub: '#b84c7c' },
+  ];
+
+  const MECH_STAGES = [
+    {
+      name: 'Màn 1 · Trục Gió Đan Nhau',
+      partIds: [0, 1, 2, 3],
+      pos: [[300, 175], [430, 275], [545, 165], [635, 275]],
+      links: [[1], [0, 2], [1, 3], [2]], // rotating i rotates linked neighbors in opposite direction!
+      scrambleSteps: 5,
+    },
+    {
+      name: 'Màn 2 · Mạch Lõi 5 Trục',
+      partIds: [0, 1, 2, 3, 4],
+      pos: [[290, 160], [290, 305], [460, 232], [625, 160], [625, 305]],
+      links: [[2], [2], [0, 1, 3, 4], [2, 4], [2, 3]],
+      scrambleSteps: 7,
+    },
   ];
 
   function drawMechComponent(ctx, id, x, y, r, rotRad, aligned, ghost) {
@@ -5985,6 +6003,12 @@ window.CONFIG = {
         ctx.fillStyle = '#d9fff0'; ctx.fillRect(-3, -r + 8, 6, (r - 8) * 2);
         ctx.restore();
       }
+    } else if (id === 'spring') {
+      ctx.fillStyle = ghost ? '#bba8d8' : '#ff9ec7';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = ghost ? '#6d5c90' : '#9c3e68'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.65, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, TAU); ctx.stroke();
     } else {
       ctx.fillStyle = ghost ? '#bba8d8' : '#8be0ff';
       ctx.beginPath();
@@ -5994,7 +6018,6 @@ window.CONFIG = {
       Art.starPath(ctx, 0, 0, r * 0.55, r * 0.24, 4); ctx.fill();
     }
     if (!ghost) {
-      // Alignment pointer arrow on the dial collar
       ctx.fillStyle = aligned ? '#9ff0c4' : '#fff4dc';
       ctx.strokeStyle = '#2a1f4a'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(0, -r + 3); ctx.lineTo(8, -r + 16); ctx.lineTo(-8, -r + 16); ctx.closePath();
@@ -6010,51 +6033,76 @@ window.CONFIG = {
         id: 'w1_mechanism',
         world: 1,
         title: 'Cơ Chế Trái Tim Cối Xay',
-        kind: 'Giải Đố Cơ Khí',
-        intro: 'Hãy lắp cả 4 linh kiện vào đúng ô khớp, xoay từng đĩa sao cho mũi tên chạm vạch vàng, rồi kéo Cần Kích Hoạt nhé!',
+        kind: 'Giải Đố Cơ Khí Liên Động',
+        intro: 'Hãy lắp các linh kiện vào đúng ô khớp rồi xoay chỉnh mũi tên khớp chấm vàng qua 2 màn! Lưu ý: các bánh răng liên kết nhau sẽ cùng xoay khi chạm vào một bánh răng!',
         how: [
-          'Kéo một linh kiện từ khay bên trái vào đúng ô khớp (hoặc chạm vào linh kiện rồi chạm vào ô).',
-          'Chạm vào linh kiện đã lắp để xoay 90° cho đến khi mũi tên thẳng hàng với chấm vàng phát sáng.',
-          'Khi cả 3 chiếc đèn báo đều sáng xanh, hãy kéo xuống (hoặc chạm) Cần Kích Hoạt ở bên phải nha!',
+          'Kéo từng linh kiện từ khay bên trái vào đúng ô khớp (hoặc chạm chọn rồi chạm ô).',
+          'Chạm vào linh kiện đã lắp để xoay +90° — các bánh răng nối dây với nó sẽ xoay ngược -90° theo!',
+          'Khớp đủ tất cả chấm vàng rồi kéo Cần Kích Hoạt bên phải để qua màn. Mỗi lần chơi lại sẽ có góc khóa mới!',
         ],
-        controls: 'Nhấp / Chạm hoặc Kéo linh kiện · Chạm linh kiện đã lắp để xoay · Chạm Cần để kích hoạt',
+        controls: 'Nhấp / Kéo linh kiện · Chạm bánh răng để xoay liên động · Chạm Cần để kích hoạt',
         replayable: true,
       };
+      this._retryCount = 0;
+    }
+
+    retry() {
+      this._retryCount = (this._retryCount || 0) + 1;
+      super.retry();
     }
 
     initGame() {
-      const startRots = [3, 0, 2, 1]; // guaranteed != targetRot [1, 2, 0, 3]
-      this.sockets = MECH_PARTS.map((p, i) => ({
-        idx: i, def: p, x: p.sx, y: p.sy, r: 36,
-        placed: false, rot: startRots[i], animAngle: startRots[i] * (Math.PI / 2), spin: 0, shake: 0,
+      const plays = (G.progress && G.progress.mg && G.progress.mg(this.meta.id).plays) || 0;
+      this._seedBase = 1100 + plays * 733 + (this._retryCount || 0) * 149;
+      this._loadStage(0);
+    }
+
+    _loadStage(idx) {
+      this.stage = idx;
+      const st = MECH_STAGES[idx];
+      const rng = U.rng(this._seedBase + idx * 97);
+      const n = st.partIds.length;
+      const targets = Array.from({ length: n }, () => rng.int(0, 3));
+      const rots = targets.slice();
+      // Scramble from solved state by applying valid coupled rotations so 100% solvable!
+      for (let k = 0; k < st.scrambleSteps; k++) {
+        const pick = rng.int(0, n - 1);
+        rots[pick] = (rots[pick] + 1) % 4;
+        for (const nb of st.links[pick]) rots[nb] = (rots[nb] + 3) % 4;
+      }
+      if (rots.every((v, i) => v === targets[i])) {
+        rots[0] = (rots[0] + 1) % 4;
+        for (const nb of st.links[0]) rots[nb] = (rots[nb] + 3) % 4;
+      }
+      this._initialRots = rots.slice();
+      this.sockets = st.partIds.map((pid, i) => ({
+        idx: i, def: Object.assign({}, MECH_PARTS[pid], { targetRot: targets[i] }),
+        x: st.pos[i][0], y: st.pos[i][1], r: n === 5 ? 32 : 35,
+        placed: false, rot: rots[i], animAngle: rots[i] * (Math.PI / 2), spin: 0, shake: 0,
       }));
-      this.tray = MECH_PARTS.map((p, i) => ({
-        idx: i, def: p, x: 108, y: 108 + i * 86, w: 156, h: 72, used: false,
+      const rowH = n === 5 ? 70 : 84;
+      const sy0 = n === 5 ? 96 : 108;
+      this.tray = st.partIds.map((pid, i) => ({
+        idx: i, def: MECH_PARTS[pid], x: 108, y: sy0 + i * rowH, w: 156, h: rowH - 12, used: false,
       }));
       this.selectedIdx = null;
-      this.drag = null; // { idx, x, y }
-      this.lever = { x: 748, yTop: 155, yBot: 305, pull: 0, pulling: false, activated: false };
-      this.powerLevel = 0; // 0..4
+      this.drag = null;
+      this.lever = { x: 748, yTop: 140, yBot: 275, pull: 0, pulling: false, activated: false };
+      this.resetBtn = { x: 712, y: 374, w: 76, h: 42 };
+      this.allAligned = false;
       this.shaftAngle = 0;
     }
 
     hudText() {
       const placed = this.sockets.filter((s) => s.placed).length;
       const aligned = this.sockets.filter((s) => s.placed && s.rot === s.def.targetRot).length;
-      const lamps = (this.powerLevel >= 1 ? 1 : 0) + (this.powerLevel >= 2 ? 1 : 0) + (this.powerLevel >= 4 ? 1 : 0);
-      return `Linh kiện: <b>${placed}/4</b> · Khớp hướng: <b>${aligned}/4</b> · Đèn báo: <b>${lamps}/3</b>`;
+      return `Màn: <b>${this.stage + 1}/${MECH_STAGES.length}</b> · Lắp: <b>${placed}/${this.sockets.length}</b> · Khớp hướng: <b>${aligned}/${this.sockets.length}</b>`;
     }
 
     _board() { return G.fitBox(820, 460, 14, 44, 12); }
 
     _recalcPower() {
-      let lv = 0;
-      for (let i = 0; i < 4; i++) {
-        const s = this.sockets[i];
-        if (s.placed && s.rot === s.def.targetRot) lv = i + 1;
-        else break;
-      }
-      this.powerLevel = lv;
+      this.allAligned = this.sockets.every((s) => s.placed && s.rot === s.def.targetRot);
     }
 
     _placeInSocket(partIdx, sockIdx) {
@@ -6070,8 +6118,7 @@ window.CONFIG = {
       this.tray[partIdx].used = true;
       this.selectedIdx = null;
       G.audio.sfx('place');
-      const b = this._board();
-      const v = b.toView(s.x, s.y);
+      const b = this._board(), v = b.toView(s.x, s.y);
       G.FX.sparkle(this.ps, v.x, v.y, s.def.color, 10, 18);
       this._recalcPower();
       return true;
@@ -6079,18 +6126,23 @@ window.CONFIG = {
 
     _rotateSocket(s) {
       if (!s.placed || this.lever.activated) return;
+      const links = MECH_STAGES[this.stage].links[s.idx] || [];
       s.rot = (s.rot + 1) % 4;
+      for (const nbIdx of links) {
+        const nb = this.sockets[nbIdx];
+        if (nb) nb.rot = (nb.rot + 3) % 4;
+      }
       G.audio.sfx('gear', { pitch: 0.9 + s.rot * 0.08 });
-      const prevLv = this.powerLevel;
+      const wasReady = this.allAligned;
       this._recalcPower();
-      if (this.powerLevel > prevLv) {
+      if (this.allAligned && !wasReady) {
         G.audio.sfx('sparkle');
         const b = this._board(), v = b.toView(s.x, s.y);
-        G.FX.burst(this.ps, v.x, v.y, ['#9ff0c4', '#ffd36b'], 16);
+        G.FX.burst(this.ps, v.x, v.y, ['#9ff0c4', '#ffd36b'], 22);
       }
     }
 
-    _triggerWin() {
+    _triggerStageClear() {
       if (this.lever.activated) return;
       this.lever.activated = true;
       G.audio.sfx('magic');
@@ -6101,13 +6153,18 @@ window.CONFIG = {
       }
       this.tween(this.lever, { pull: 1 }, 0.32, G.Ease.outBack);
       this.after(0.85, () => {
-        this.finish({
-          win: true,
-          score: 100,
-          title: 'Cối Xay Đã Hoạt Động Lại!',
-          text: 'Ánh sáng ấm áp lại lan tỏa khắp Thảo Nguyên Khởi Đầu rồi!',
-          firstRewards: [{ type: 'crystals', n: 15 }, { type: 'keys', n: 1 }],
-        });
+        if (this.stage < MECH_STAGES.length - 1) {
+          this._loadStage(this.stage + 1);
+        } else {
+          this.finish({
+            win: true,
+            score: 200,
+            title: 'Cối Xay Đã Hoạt Động Lại!',
+            text: 'Cả hai tầng mạch liên động của Trái Tim Cối Xay đã khớp hoàn hảo! Ánh sáng ấm áp lại lan tỏa khắp Thảo Nguyên Khởi Đầu!',
+            firstRewards: [{ type: 'crystals', n: 15 }, { type: 'keys', n: 1 }],
+            replayRewards: [],
+          });
+        }
       });
     }
 
@@ -6115,21 +6172,27 @@ window.CONFIG = {
       if (this.phase !== 'play' || this.lever.activated) return;
       const b = this._board(), p = b.toLocal(vx, vy);
 
-      // Check lever hit
-      const lv = this.lever;
-      const knobY = U.lerp(lv.yTop, lv.yBot, lv.pull);
-      if (Math.abs(p.x - lv.x) < 42 && p.y >= lv.yTop - 30 && p.y <= lv.yBot + 34) {
-        if (this.powerLevel < 4) {
-          G.audio.sfx('error');
-          G.ui.toast('Hãy lắp và xoay khớp cả 4 linh kiện để cả 3 đèn cùng sáng trước nhé!', { time: 2000 });
-          return;
-        }
-        lv.pulling = true;
-        lv._startY = p.y;
+      // Reset angles button
+      if (U.pointInRect(p.x, p.y, this.resetBtn)) {
+        for (let i = 0; i < this.sockets.length; i++) this.sockets[i].rot = this._initialRots[i];
+        this._recalcPower();
+        G.audio.sfx('page');
         return;
       }
 
-      // Check tray items
+      // Lever hit
+      const lv = this.lever;
+      if (Math.abs(p.x - lv.x) < 42 && p.y >= lv.yTop - 26 && p.y <= lv.yBot + 30) {
+        if (!this.allAligned) {
+          G.audio.sfx('error');
+          G.ui.toast('Hãy lắp và xoay khớp TẤT CẢ mũi tên vào chấm vàng trước nhé!', { time: 2000 });
+          return;
+        }
+        lv.pulling = true;
+        return;
+      }
+
+      // Tray items
       for (const item of this.tray) {
         if (item.used) continue;
         if (Math.abs(p.x - item.x) <= item.w / 2 && Math.abs(p.y - item.y) <= item.h / 2) {
@@ -6140,7 +6203,7 @@ window.CONFIG = {
         }
       }
 
-      // Check sockets
+      // Sockets
       for (const s of this.sockets) {
         if (U.dist(p.x, p.y, s.x, s.y) <= s.r + 14) {
           if (s.placed) {
@@ -6164,9 +6227,9 @@ window.CONFIG = {
         this.drag.x = p.x; this.drag.y = p.y;
       } else if (this.lever.pulling) {
         this.lever.pull = U.clamp((p.y - this.lever.yTop) / (this.lever.yBot - this.lever.yTop), 0, 1);
-        if (this.lever.pull > 0.78) {
+        if (this.lever.pull > 0.75) {
           this.lever.pulling = false;
-          this._triggerWin();
+          this._triggerStageClear();
         }
       }
     }
@@ -6185,31 +6248,21 @@ window.CONFIG = {
       }
       if (this.lever.pulling) {
         this.lever.pulling = false;
-        if (this.powerLevel === 4) {
-          // Allow simple tap or partial pull to activate smoothly!
-          this._triggerWin();
-        } else {
-          this.lever.pull = 0;
-        }
+        if (this.allAligned) this._triggerStageClear();
+        else this.lever.pull = 0;
       }
     }
 
     playUpdate(dt) {
       const fast = this.lever.activated ? 3.2 : 1;
       this.shaftAngle += dt * 2.2 * fast;
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < this.sockets.length; i++) {
         const s = this.sockets[i];
         if (s.shake > 0) s.shake = Math.max(0, s.shake - dt * 2);
         const targetA = s.rot * (Math.PI / 2);
-        let diff = U.wrapAngle(targetA - s.animAngle);
-        s.animAngle += diff * Math.min(1, dt * 16);
-        if (this.powerLevel > i) {
-          const dir = i % 2 === 0 ? 1 : -1;
-          s.spin += dt * 1.9 * dir * fast;
-          if (Math.random() < 0.16 * fast) {
-            const b = this._board(), v = b.toView(s.x + U.rand(-18, 18), s.y + U.rand(-18, 18));
-            this.ps.emit(v.x, v.y, { count: 1, color: '#ffd36b', speed: [15, 45], life: 0.35, size: 2.2, shape: 'star', glow: true });
-          }
+        s.animAngle += U.wrapAngle(targetA - s.animAngle) * Math.min(1, dt * 16);
+        if (s.placed && s.rot === s.def.targetRot) {
+          s.spin += dt * 1.9 * (i % 2 === 0 ? 1 : -1) * fast;
         }
       }
     }
@@ -6223,14 +6276,13 @@ window.CONFIG = {
       ctx.save();
       b.apply(ctx);
 
-      // Outer wooden & brass frame
       ctx.fillStyle = '#2d2047'; Art.roundRect(ctx, 8, 8, 804, 444, 18); ctx.fill();
       ctx.strokeStyle = '#c8964e'; ctx.lineWidth = 4; ctx.stroke();
 
       // Left Component Tray
       ctx.fillStyle = '#221738'; Art.roundRect(ctx, 22, 24, 172, 412, 12); ctx.fill();
       ctx.strokeStyle = '#6f58a8'; ctx.lineWidth = 2; ctx.stroke();
-      Art.text(ctx, 'KHAY LINH KIỆN', 108, 48, { size: 13, color: '#ffd36b', weight: 800 });
+      Art.text(ctx, 'KHAY LINH KIỆN', 108, 46, { size: 12.5, color: '#ffd36b', weight: 800 });
 
       for (const item of this.tray) {
         const sel = this.selectedIdx === item.idx && !item.used;
@@ -6238,91 +6290,58 @@ window.CONFIG = {
         Art.roundRect(ctx, item.x - item.w / 2, item.y - item.h / 2, item.w, item.h, 10); ctx.fill();
         ctx.strokeStyle = sel ? '#ffd36b' : 'rgba(200,180,255,0.28)'; ctx.lineWidth = sel ? 2.5 : 1.4; ctx.stroke();
         if (!item.used) {
-          drawMechComponent(ctx, item.def.id, item.x - 46, item.y, 20, this.t * 0.5, false, false);
-          Art.text(ctx, item.def.name, item.x + 22, item.y, { size: 11, color: '#fff', align: 'center' });
+          drawMechComponent(ctx, item.def.id, item.x - 46, item.y, 18, this.t * 0.5, false, false);
+          Art.text(ctx, item.def.name, item.x + 22, item.y, { size: 10.5, color: '#fff', align: 'center' });
         } else {
           Art.text(ctx, 'Đã lắp ✓', item.x, item.y, { size: 11, color: '#9ff0c4' });
         }
       }
 
-      // Main Windmill Heart Housing
+      // Main Housing
       ctx.fillStyle = '#261b42'; Art.roundRect(ctx, 208, 24, 484, 412, 14); ctx.fill();
       ctx.strokeStyle = '#9a7444'; ctx.lineWidth = 3; ctx.stroke();
-      Art.text(ctx, 'MẠCH TRÁI TIM CỐI XAY', 450, 48, { size: 14, color: '#ffe9b0', weight: 800 });
+      Art.text(ctx, MECH_STAGES[this.stage].name, 450, 48, { size: 14.5, color: '#ffe9b0', weight: 800 });
 
-      // Conduit pipes from Wind Shaft -> S0 -> S1 -> S2 -> S3 -> Lever
-      const pathPts = [[228, 175], [300, 175], [430, 270], [545, 165], [635, 275], [748, 230]];
-      for (let i = 0; i < pathPts.length - 1; i++) {
-        const [x1, y1] = pathPts[i], [x2, y2] = pathPts[i + 1];
-        const lit = i === 0 || this.powerLevel >= i;
-        ctx.strokeStyle = '#18102b'; ctx.lineWidth = 14; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-        ctx.strokeStyle = lit ? '#ffd36b' : '#463868'; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-        if (lit) {
-          const k = (this.t * 1.8 + i * 0.3) % 1;
-          const px = U.lerp(x1, x2, k), py = U.lerp(y1, y2, k);
-          Art.glow(ctx, px, py, 16, '#ffd36b', 0.65);
-          ctx.fillStyle = '#fff9d6'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, TAU); ctx.fill();
+      // Coupled Link Rods between sockets
+      const links = MECH_STAGES[this.stage].links;
+      for (let i = 0; i < this.sockets.length; i++) {
+        for (const j of links[i]) {
+          if (j <= i) continue;
+          const a = this.sockets[i], c = this.sockets[j];
+          const lit = a.placed && c.placed && a.rot === a.def.targetRot && c.rot === c.def.targetRot;
+          ctx.strokeStyle = '#18102b'; ctx.lineWidth = 12; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+          ctx.strokeStyle = lit ? '#9ff0c4' : '#6c5aa6'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
         }
-      }
-
-      // Spinning Wind Input Shaft on left of housing
-      ctx.save(); ctx.translate(228, 175); ctx.rotate(this.shaftAngle);
-      ctx.fillStyle = '#c8964e';
-      for (let i = 0; i < 6; i++) { ctx.rotate(TAU / 6); ctx.fillRect(-3, -22, 6, 44); }
-      ctx.beginPath(); ctx.arc(0, 0, 13, 0, TAU); ctx.fill();
-      ctx.restore();
-      Art.text(ctx, 'GIÓ VÀO', 236, 212, { size: 9, color: '#cbb8ff' });
-
-      // 3 Indicator Lamps along top bar of housing
-      const lampInfo = [
-        { x: 345, y: 88, req: 1, label: 'ĐÈN I' },
-        { x: 450, y: 88, req: 2, label: 'ĐÈN II' },
-        { x: 555, y: 88, req: 4, label: 'ĐÈN III' },
-      ];
-      for (const lp of lampInfo) {
-        const on = this.powerLevel >= lp.req;
-        if (on) Art.glow(ctx, lp.x, lp.y, 28, '#9ff0c4', 0.65);
-        ctx.fillStyle = '#3c2e5e'; ctx.beginPath(); ctx.arc(lp.x, lp.y, 13, 0, TAU); ctx.fill();
-        ctx.fillStyle = on ? '#9ff0c4' : '#55467a'; ctx.beginPath(); ctx.arc(lp.x, lp.y, 9, 0, TAU); ctx.fill();
-        Art.text(ctx, lp.label, lp.x, lp.y + 22, { size: 9, color: on ? '#9ff0c4' : '#9a8cc2' });
       }
 
       // Sockets
       for (const s of this.sockets) {
         const aligned = s.placed && s.rot === s.def.targetRot;
-        const powered = this.powerLevel > s.idx;
         const sx = s.x + (s.shake ? Math.sin(this.t * 55) * 6 * s.shake : 0);
-        if (powered) Art.glow(ctx, sx, s.y, 58, '#ffd36b', 0.4);
+        if (aligned) Art.glow(ctx, sx, s.y, 52, '#9ff0c4', 0.4);
         ctx.fillStyle = '#1a1230'; ctx.beginPath(); ctx.arc(sx, s.y, s.r + 9, 0, TAU); ctx.fill();
         ctx.strokeStyle = aligned ? '#9ff0c4' : '#8a6d4b'; ctx.lineWidth = 3.5; ctx.stroke();
 
-        // Gold target alignment notch on outer ring
         const notchA = s.def.targetRot * (Math.PI / 2) - Math.PI / 2;
         const nx = sx + Math.cos(notchA) * (s.r + 9), ny = s.y + Math.sin(notchA) * (s.r + 9);
-        Art.glow(ctx, nx, ny, 14, aligned ? '#9ff0c4' : '#ffd36b', 0.7);
+        Art.glow(ctx, nx, ny, 14, aligned ? '#9ff0c4' : '#ffd36b', 0.75);
         ctx.fillStyle = aligned ? '#9ff0c4' : '#ffd36b';
         ctx.beginPath(); ctx.arc(nx, ny, 5.5, 0, TAU); ctx.fill();
 
         if (!s.placed) {
           drawMechComponent(ctx, s.def.id, sx, s.y, s.r - 4, 0, false, true);
-          Art.text(ctx, s.def.name, sx, s.y + s.r + 22, { size: 10, color: '#b9a4ff' });
+          Art.text(ctx, s.def.name, sx, s.y + s.r + 20, { size: 9.5, color: '#b9a4ff' });
         } else {
-          drawMechComponent(ctx, s.def.id, sx, s.y, s.r - 2, s.animAngle + (aligned ? s.spin * 0.0 : 0), aligned, false);
-          if (powered) {
-            ctx.save(); ctx.translate(sx, s.y); ctx.rotate(s.spin);
-            ctx.strokeStyle = 'rgba(255,246,194,0.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
-            ctx.beginPath(); ctx.arc(0, 0, s.r + 3, 0, TAU); ctx.stroke();
-            ctx.restore();
-          }
-          Art.text(ctx, aligned ? 'Đã khớp ✓' : 'Chạm để xoay', sx, s.y + s.r + 22, { size: 10, color: aligned ? '#9ff0c4' : '#ffd36b' });
+          drawMechComponent(ctx, s.def.id, sx, s.y, s.r - 2, s.animAngle, aligned, false);
+          Art.text(ctx, aligned ? 'Khớp ✓' : 'Xoay liên động', sx, s.y + s.r + 20, { size: 9.5, color: aligned ? '#9ff0c4' : '#ffd36b' });
         }
       }
 
       // Right Activation Lever Panel
       const lv = this.lever;
-      const ready = this.powerLevel === 4 && !lv.activated;
+      const ready = this.allAligned && !lv.activated;
       ctx.fillStyle = '#221738'; Art.roundRect(ctx, 704, 24, 92, 412, 12); ctx.fill();
       ctx.strokeStyle = ready ? '#9ff0c4' : '#6f58a8'; ctx.lineWidth = ready ? 3 : 2; ctx.stroke();
       Art.text(ctx, 'KÍCH HOẠT', 750, 48, { size: 12, color: ready ? '#9ff0c4' : '#cbb8ff', weight: 800 });
@@ -6335,21 +6354,599 @@ window.CONFIG = {
       ctx.fillStyle = ready ? '#ffd36b' : (lv.activated ? '#9ff0c4' : '#d96b8a');
       ctx.beginPath(); ctx.arc(lv.x, knobY, 18, 0, TAU); ctx.fill();
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      if (ready) Art.text(ctx, 'KÉO!', 750, 352, { size: 13, color: '#ffd36b', weight: 800 });
+      if (ready) Art.text(ctx, 'KÉO!', 750, 322, { size: 13, color: '#ffd36b', weight: 800 });
 
-      // Instructions footer
-      Art.text(ctx, this.powerLevel === 4 ? 'Mọi mạch đã khớp rồi! Kéo hoặc chạm Cần Kích Hoạt nào!' : 'Ghép từng linh kiện vào đúng ô, rồi chạm để xoay mũi tên khớp chấm vàng nhé.', 450, 416, { size: 11, color: '#e6dcff' });
+      // Reset Angles Button
+      ctx.fillStyle = '#3a2a68'; Art.roundRect(ctx, this.resetBtn.x, this.resetBtn.y, this.resetBtn.w, this.resetBtn.h, 9); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,211,107,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+      Art.text(ctx, 'Đặt lại', this.resetBtn.x + this.resetBtn.w / 2, this.resetBtn.y + 15, { size: 10.5, color: '#fff', weight: 700 });
+      Art.text(ctx, 'góc xoay', this.resetBtn.x + this.resetBtn.w / 2, this.resetBtn.y + 30, { size: 9.5, color: '#d8ccff' });
 
-      // Dragged item on top
+      Art.text(ctx, this.allAligned ? 'Cả mạch đã khớp! Kéo Cần Kích Hoạt bên phải nào!' : 'Chạm vào 1 bánh răng sẽ xoay nó +90° và xoay các bánh nối với nó -90°!', 450, 416, { size: 11, color: '#e6dcff' });
+
       if (this.drag) {
-        const def = MECH_PARTS[this.drag.idx];
-        drawMechComponent(ctx, def.id, this.drag.x, this.drag.y, 32, this.t * 1.2, false, false);
+        const def = this.tray[this.drag.idx].def;
+        drawMechComponent(ctx, def.id, this.drag.x, this.drag.y, 30, this.t * 1.2, false, false);
       }
 
       ctx.restore();
     }
   }
   G.scenes.register('w1_mechanism', W1MechanismScene);
+
+  /* ------------------------------------------------------------------ */
+  /*  Mini-game 2 (NEW): 'w1_flowers' — Meadow Flower Irrigation Pipe   */
+  /* ------------------------------------------------------------------ */
+  const PIPE_DIRS = [
+    [0, -1], // 0: Up
+    [1, 0],  // 1: Right
+    [0, 1],  // 2: Down
+    [-1, 0], // 3: Left
+  ];
+
+  function rotateMask(mask, steps) {
+    let m = mask;
+    for (let s = 0; s < (steps % 4); s++) {
+      m = ((m & 1) ? 2 : 0) | ((m & 2) ? 4 : 0) | ((m & 4) ? 8 : 0) | ((m & 8) ? 1 : 0);
+    }
+    return m;
+  }
+
+  class W1FlowersScene extends G.MinigameScene {
+    constructor() {
+      super();
+      this.meta = {
+        id: 'w1_flowers',
+        world: 1,
+        title: 'Dẫn Nước Vườn Hoa',
+        kind: 'Giải Đố Ống Dẫn Nước',
+        intro: 'Vườn hoa cúc phía tây đang khát nước quá! Hãy xoay các đoạn ống tre để dẫn dòng nước mát từ Giếng Nguồn tới tất cả Bông Hoa Héo qua 3 màn nhé!',
+        how: [
+          'Chạm vào từng ô ống tre để xoay 90° theo chiều kim đồng hồ.',
+          'Dẫn dòng nước xanh từ Giếng Nguồn (💧) chảy tới mọi Bông Hoa (🌼) trước khi hết lượt xoay!',
+          'Mỗi lần chơi lại đường ống và vị trí đá chặn sẽ đổi mới hoàn toàn!',
+        ],
+        controls: 'Nhấp / Chạm vào ô ống để xoay 90°',
+        replayable: true,
+      };
+      this._retryCount = 0;
+    }
+
+    retry() {
+      this._retryCount = (this._retryCount || 0) + 1;
+      super.retry();
+    }
+
+    initGame() {
+      const plays = (G.progress && G.progress.mg && G.progress.mg(this.meta.id).plays) || 0;
+      this._seedBase = 1500 + plays * 617 + (this._retryCount || 0) * 199;
+      this._loadStage(0);
+    }
+
+    _loadStage(idx) {
+      this.stage = idx;
+      const cfg = [
+        { cols: 5, rows: 5, flowers: 3, rocks: 3, extraMoves: 10, name: 'Màn 1 · Luống Cúc Vàng' },
+        { cols: 6, rows: 5, flowers: 4, rocks: 4, extraMoves: 12, name: 'Màn 2 · Khu Vườn Đồi Gió' },
+        { cols: 6, rows: 6, flowers: 5, rocks: 6, extraMoves: 14, name: 'Màn 3 · Đại Vườn Hoa Thảo Nguyên' },
+      ][idx];
+      this.stageName = cfg.name;
+      this.cols = cfg.cols;
+      this.rows = cfg.rows;
+      this.cs = cfg.rows >= 6 ? 56 : 64;
+      this.ox = Math.round((840 - this.cols * this.cs) / 2);
+      this.oy = Math.round(62 + (366 - this.rows * this.cs) / 2);
+      this.cleared = false;
+      this.winHold = 0;
+
+      const rng = U.rng(this._seedBase + idx * 137);
+      const C = this.cols, R = this.rows;
+      const cells = Array.from({ length: R }, (_, r) =>
+        Array.from({ length: C }, (_, c) => ({ r, c, mask: 0, kind: 'pipe', wet: false, rotAnim: 0 }))
+      );
+      // Place source on left edge
+      const sr = rng.int(1, R - 2);
+      const src = cells[sr][0];
+      src.kind = 'source';
+
+      // Build randomized spanning tree from source via DFS so every pipe is 100% connectable!
+      const visited = Array.from({ length: R }, () => Array(C).fill(false));
+      const blocked = Array.from({ length: R }, () => Array(C).fill(false));
+      // Pick rock positions away from source
+      let rocksPlaced = 0;
+      for (let tries = 0; tries < 60 && rocksPlaced < cfg.rocks; tries++) {
+        const rr = rng.int(0, R - 1), cc = rng.int(1, C - 1);
+        if (blocked[rr][cc]) continue;
+        blocked[rr][cc] = true;
+        rocksPlaced++;
+      }
+
+      const stack = [[sr, 0]];
+      visited[sr][0] = true;
+      const leaves = [];
+      while (stack.length) {
+        const [r, c] = stack[stack.length - 1];
+        const dirs = [0, 1, 2, 3].filter((d) => {
+          const nr = r + PIPE_DIRS[d][1], nc = c + PIPE_DIRS[d][0];
+          return nr >= 0 && nr < R && nc >= 0 && nc < C && !visited[nr][nc] && !blocked[nr][nc];
+        });
+        if (!dirs.length) {
+          if (r !== sr || c !== 0) leaves.push([r, c]);
+          stack.pop();
+          continue;
+        }
+        const d = dirs[rng.int(0, dirs.length - 1)];
+        const nr = r + PIPE_DIRS[d][1], nc = c + PIPE_DIRS[d][0];
+        const opp = (d + 2) % 4;
+        cells[r][c].mask |= (1 << d);
+        cells[nr][nc].mask |= (1 << opp);
+        visited[nr][nc] = true;
+        stack.push([nr, nc]);
+      }
+
+      // Mark unvisited or blocked cells as rocks
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c < C; c++) {
+          if (!visited[r][c]) { cells[r][c].kind = 'rock'; cells[r][c].mask = 0; }
+        }
+      }
+
+      // Pick flower destinations from farthest visited cells
+      const cands = [];
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c < C; c++) {
+          if (visited[r][c] && !(r === sr && c === 0)) {
+            const dist = Math.abs(r - sr) + c;
+            cands.push({ r, c, dist });
+          }
+        }
+      }
+      cands.sort((a, b) => b.dist - a.dist);
+      for (let i = 0; i < Math.min(cfg.flowers, cands.length); i++) {
+        cells[cands[i].r][cands[i].c].kind = 'flower';
+      }
+
+      // Scramble rotatable pipe tiles (not source, not rock) & count minimum turns needed!
+      let minTurns = 0;
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c < C; c++) {
+          const cell = cells[r][c];
+          if (cell.kind === 'pipe' && cell.mask > 0 && cell.mask !== 15) {
+            const k = rng.int(1, 3);
+            cell.mask = rotateMask(cell.mask, k);
+            minTurns += (4 - k) % 4;
+          }
+        }
+      }
+      this.cells = cells;
+      this.srcPos = { r: sr, c: 0 };
+      this.movesLeft = Math.max(12, minTurns + cfg.extraMoves);
+      this._traceWater();
+    }
+
+    _traceWater() {
+      for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) this.cells[r][c].wet = false;
+      const q = [[this.srcPos.r, this.srcPos.c]];
+      this.cells[this.srcPos.r][this.srcPos.c].wet = true;
+      while (q.length) {
+        const [r, c] = q.shift();
+        const m = this.cells[r][c].mask;
+        for (let d = 0; d < 4; d++) {
+          if (!(m & (1 << d))) continue;
+          const nr = r + PIPE_DIRS[d][1], nc = c + PIPE_DIRS[d][0];
+          if (nr < 0 || nr >= this.rows || nc < 0 || nc >= this.cols) continue;
+          const nb = this.cells[nr][nc];
+          const opp = (d + 2) % 4;
+          if (!nb.wet && (nb.mask & (1 << opp))) {
+            nb.wet = true;
+            q.push([nr, nc]);
+          }
+        }
+      }
+    }
+
+    _flowerStats() {
+      let total = 0, wet = 0;
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          if (this.cells[r][c].kind === 'flower') { total++; if (this.cells[r][c].wet) wet++; }
+        }
+      }
+      return { total, wet };
+    }
+
+    _board() { return G.fitBox(840, 460, 12, 44, 12); }
+
+    hudText() {
+      const f = this._flowerStats();
+      return `Màn <b>${this.stage + 1}/3</b> · Hoa nở: <b>${f.wet}/${f.total}</b> · Lượt xoay còn: <b>${this.movesLeft}</b>`;
+    }
+
+    onPointerDown(vx, vy) {
+      if (this.phase !== 'play' || this.cleared) return;
+      const b = this._board(), p = b.toLocal(vx, vy);
+      const c = Math.floor((p.x - this.ox) / this.cs);
+      const r = Math.floor((p.y - this.oy) / this.cs);
+      if (r < 0 || r >= this.rows || c < 0 || c >= this.cols) return;
+      const cell = this.cells[r][c];
+      if (cell.kind !== 'pipe' || cell.mask === 0) { G.audio.sfx('error'); return; }
+      cell.mask = rotateMask(cell.mask, 1);
+      cell.rotAnim = 1;
+      this.movesLeft--;
+      G.audio.sfx('gear', { pitch: 1.15 });
+      this._traceWater();
+      const f = this._flowerStats();
+      if (f.wet < f.total && this.movesLeft <= 0) {
+        this.cleared = true;
+        this.after(0.4, () => {
+          this.finish({
+            win: false,
+            title: 'Hết Lượt Xoay Ống Rồi!',
+            text: 'Hãy lần theo dòng nước xanh từ Giếng Nguồn ra từng nhánh hoa để tiết kiệm lượt xoay nhé!',
+          });
+        });
+      }
+    }
+
+    playUpdate(dt) {
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          if (this.cells[r][c].rotAnim > 0) this.cells[r][c].rotAnim = Math.max(0, this.cells[r][c].rotAnim - dt * 5);
+        }
+      }
+      const f = this._flowerStats();
+      if (f.total > 0 && f.wet === f.total && !this.cleared) {
+        this.winHold += dt * 1.6;
+        if (this.winHold >= 1) {
+          this.cleared = true;
+          G.audio.sfx('success');
+          const b = this._board(), vp = b.toView(420, 230);
+          G.FX.burst(this.ps, vp.x, vp.y, ['#7fe8ff', '#ffd36b', '#9ff0c4'], 30);
+          this.after(0.65, () => {
+            if (this.stage < 2) this._loadStage(this.stage + 1);
+            else {
+              this.finish({
+                win: true,
+                score: 300 + this.movesLeft * 15,
+                title: 'Vườn Hoa Cúc Đã Nở Rộ!',
+                text: 'Dòng nước mát lành đã tưới xanh tươi cả 3 khu vườn hoa trên Thảo Nguyên Khởi Đầu!',
+                firstRewards: [{ type: 'crystals', n: 15 }],
+                replayRewards: [],
+              });
+            }
+          });
+        }
+      }
+    }
+
+    playRender(ctx) {
+      G.resetTransform(ctx);
+      Art.sky(ctx, G.view.w, G.view.h, ['#162638', '#234252', '#2f5e5c']);
+      const b = this._board();
+      ctx.save();
+      b.apply(ctx);
+
+      ctx.fillStyle = '#1b2c3b'; Art.roundRect(ctx, 18, 12, 804, 436, 18); ctx.fill();
+      ctx.strokeStyle = '#7ac99e'; ctx.lineWidth = 3; ctx.stroke();
+      Art.text(ctx, `${this.stageName}  ·  Lượt xoay còn: ${this.movesLeft}`, 420, 36, { size: 15, color: '#ffe8a8', weight: 800 });
+
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const cell = this.cells[r][c];
+          const x = this.ox + c * this.cs, y = this.oy + r * this.cs;
+          const cx = x + this.cs / 2, cy = y + this.cs / 2;
+          ctx.fillStyle = cell.kind === 'rock' ? '#2c3548' : (cell.wet ? '#1d4558' : '#223346');
+          Art.roundRect(ctx, x + 2, y + 2, this.cs - 4, this.cs - 4, 9); ctx.fill();
+          ctx.strokeStyle = cell.wet ? 'rgba(127,232,255,0.55)' : 'rgba(180,210,230,0.18)'; ctx.lineWidth = 1.6; ctx.stroke();
+
+          if (cell.kind === 'rock') {
+            Art.rock(ctx, cx, cy + 8, 0.9, '#6e7b8f');
+            continue;
+          }
+          // Draw pipe arms
+          const armLen = this.cs * 0.48;
+          ctx.save();
+          ctx.lineCap = 'round';
+          for (let d = 0; d < 4; d++) {
+            if (!(cell.mask & (1 << d))) continue;
+            const ex = cx + PIPE_DIRS[d][0] * armLen, ey = cy + PIPE_DIRS[d][1] * armLen;
+            ctx.strokeStyle = '#5c4b3b'; ctx.lineWidth = 14;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+            ctx.strokeStyle = cell.wet ? '#7fe8ff' : '#8d7964'; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+          }
+          ctx.fillStyle = cell.wet ? '#7fe8ff' : '#8d7964';
+          ctx.beginPath(); ctx.arc(cx, cy, 7, 0, TAU); ctx.fill();
+          ctx.restore();
+
+          if (cell.kind === 'source') {
+            Art.glow(ctx, cx, cy, 28, '#7fe8ff', 0.6);
+            ctx.fillStyle = '#3693b5'; ctx.beginPath(); ctx.arc(cx, cy, 17, 0, TAU); ctx.fill();
+            ctx.strokeStyle = '#d9f8ff'; ctx.lineWidth = 2.4; ctx.stroke();
+            Art.text(ctx, '💧', cx, cy + 1, { size: 15 });
+          } else if (cell.kind === 'flower') {
+            if (cell.wet) Art.glow(ctx, cx, cy, 30, '#ffd36b', 0.65);
+            Art.flower(ctx, cx, cy + 6, cell.wet ? '#ffd36b' : '#8f889e', this.t, cell.wet ? 1.55 : 1.15);
+          }
+        }
+      }
+
+      Art.text(ctx, 'Chạm vào từng ô ống tre để xoay 90° — dẫn nước từ 💧 tới tất cả các bông hoa nhé!', 420, 434, { size: 11, color: '#cfe8e0' });
+      ctx.restore();
+    }
+  }
+  G.scenes.register('w1_flowers', W1FlowersScene);
+
+  /* ------------------------------------------------------------------ */
+  /*  Mini-game 3 (NEW): 'w1_fireflies' — Moonlit Firefly Catch & Dodge */
+  /* ------------------------------------------------------------------ */
+  class W1FirefliesScene extends G.MinigameScene {
+    constructor() {
+      super();
+      this.hostAuthoritative = true;
+      this.music = 'meadow';
+      this.controls = { joystick: true, jump: true, action: false, jumpLabel: 'Lướt' };
+      this.meta = {
+        id: 'w1_fireflies',
+        world: 1,
+        title: 'Bắt Đom Đóm Ánh Trăng',
+        kind: 'Hành Động Né Tránh',
+        intro: 'Những chú Đom Đóm Ánh Trăng đang bay rợp bên Hồ Sen! Hãy di chuyển bắt đủ đom đóm qua 3 đợt và tránh xa những con Bọ Gai Tối nhé!',
+        how: [
+          'Di chuyển quanh bãi cỏ (WASD / Mũi tên / Cần điều khiển / Kéo trực tiếp) để bắt Đom Đóm Vàng (+1) và Đom Đóm Sao (+2)!',
+          'Nhấn Lướt (Space) để tăng tốc bắt đom đóm và lách qua Bọ Gai Tối tím.',
+          'Vượt qua cả 3 đợt (8 → 11 → 14 đom đóm) trong 55 giây với 3 Trái Tim nhé!',
+        ],
+        keys: 'WASD / Mũi tên: Di chuyển · Space: Lướt',
+        touch: 'Cần điều khiển (hoặc kéo trên màn hình) · Nút Lướt',
+        replayable: true,
+      };
+    }
+
+    initGame() {
+      this.BW = 840; this.BH = 460;
+      this.wave = 1;
+      this.waveGoals = [0, 8, 11, 14];
+      this.caught = 0;
+      this.timeLeft = 55.0;
+      this.hp = 3; this.maxHp = 3;
+      this.invuln = 0; this.shake = 0; this.score = 0;
+
+      this.px = 420; this.py = 240; this.vx = 0; this.vy = 0;
+      this.dir = 'down'; this.walk = 0;
+      this.dashT = 0; this.dashCd = 0; this.dashDx = 1; this.dashDy = 0;
+      this._ptrTarget = null;
+
+      this.flies = [];   // {x, y, vx, vy, star, phase}
+      this.beetles = []; // {x, y, vx, vy, r}
+      this._setupWave(1);
+    }
+
+    _setupWave(w) {
+      this.wave = w;
+      this.caught = 0;
+      this.flies = [];
+      this.beetles = [];
+      const flyN = 5 + w;
+      for (let i = 0; i < flyN; i++) this._spawnFly();
+      const bugN = 1 + w; // 1/2 số quái: Đợt 1: 2, Đợt 2: 3, Đợt 3: 4
+      for (let i = 0; i < bugN; i++) {
+        let bx, by;
+        do { bx = U.rand(70, this.BW - 70); by = U.rand(75, this.BH - 65); } while (U.dist(bx, by, this.px, this.py) < 130);
+        const a = U.rand(0, TAU), spd = 85 + w * 28;
+        this.beetles.push({ x: bx, y: by, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 16 });
+      }
+    }
+
+    _spawnFly() {
+      this.flies.push({
+        x: U.rand(70, this.BW - 70),
+        y: U.rand(75, this.BH - 65),
+        vx: U.rand(-65, 65),
+        vy: U.rand(-55, 55),
+        star: Math.random() < 0.22,
+        phase: U.rand(0, TAU),
+      });
+    }
+
+    _syncKeys() {
+      return ['wave', 'caught', 'timeLeft', 'hp', 'invuln', 'shake', 'score',
+        'px', 'py', 'vx', 'vy', 'dir', 'walk', 'dashT', 'dashCd', 'dashDx', 'dashDy', 'flies', 'beetles'];
+    }
+    exportSyncState() { return G.coop.snap(this, this._syncKeys()); }
+    importSyncState(st) {
+      if (!st) return;
+      if (st.hp < this.hp) G.audio.sfx('hurt');
+      if (st.caught > this.caught) G.audio.sfx('crystal', { pitch: 1.2, gap: 0.04 });
+      G.coop.applySnap(this, st, this._syncKeys());
+      this._ptrTarget = null;
+    }
+    _guestUpdate(dt) {
+      if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 22);
+      if (this.dashCd > 0) this.dashCd = Math.max(0, this.dashCd - dt);
+      if (this.dashT > 0) this.dashT = Math.max(0, this.dashT - dt);
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
+      this.px = U.clamp(this.px + this.vx * dt, 42, this.BW - 42);
+      this.py = U.clamp(this.py + this.vy * dt, 62, this.BH - 38);
+      if (Math.hypot(this.vx, this.vy) > 15) this.walk += dt * 9;
+      for (const f of this.flies) { f.x += f.vx * dt; f.y += f.vy * dt; }
+      for (const b of this.beetles) { b.x += b.vx * dt; b.y += b.vy * dt; }
+    }
+
+    _board() { return G.fitBox(this.BW, this.BH, 10, 44, 10); }
+
+    hudText() {
+      const h = '❤️'.repeat(Math.max(0, this.hp)) + '🖤'.repeat(Math.max(0, this.maxHp - this.hp));
+      return `<span>${h}</span><span>Đợt ${this.wave}/3 · ✨ ${this.caught}/${this.waveGoals[this.wave]}</span><span>⏱️ ${Math.max(0, this.timeLeft).toFixed(1)}s</span>`;
+    }
+
+    onPointerDown(vx, vy) {
+      if (this.phase !== 'play' || G.input.virt.active || vy < 48 || (G.coop && G.coop.mgFollower)) return;
+      const lp = this._board().toLocal(vx, vy);
+      if (lp.x >= 0 && lp.x <= this.BW && lp.y >= 0 && lp.y <= this.BH) this._ptrTarget = lp;
+    }
+    onPointerMove(vx, vy) {
+      if (this.phase !== 'play' || !this._ptrTarget || G.input.virt.active || (G.coop && G.coop.mgFollower)) return;
+      this._ptrTarget = this._board().toLocal(vx, vy);
+    }
+    onPointerUp() { this._ptrTarget = null; }
+
+    playUpdate(dt) {
+      if (G.coop && G.coop.mgFollower) { this._guestUpdate(dt); return; }
+      const b = this._board();
+      if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 22);
+      if (this.dashCd > 0) this.dashCd = Math.max(0, this.dashCd - dt);
+
+      const ax = G.input.axis();
+      let mx = ax.x, my = ax.y, mag = ax.mag;
+      if (mag > 0.05) this._ptrTarget = null;
+      else if (this._ptrTarget) {
+        const dx = this._ptrTarget.x - this.px, dy = this._ptrTarget.y - this.py, d = Math.hypot(dx, dy);
+        if (d > 8) { mx = dx / d; my = dy / d; mag = Math.min(1, d / 26); }
+      }
+      if (mag > 0.1) {
+        const len = Math.hypot(mx, my) || 1;
+        this.dashDx = mx / len; this.dashDy = my / len;
+        if (Math.abs(mx) > Math.abs(my)) this.dir = mx < 0 ? 'left' : 'right';
+        else this.dir = my < 0 ? 'up' : 'down';
+      }
+      if (G.input.pressed('jump') && this.dashCd <= 0) {
+        this.dashT = 0.22; this.dashCd = 1.3; this.invuln = Math.max(this.invuln, 0.26);
+        G.audio.sfx('whoosh', { pitch: 1.35 });
+      }
+      if (this.dashT > 0) {
+        this.dashT -= dt;
+        this.vx = this.dashDx * 510; this.vy = this.dashDy * 510;
+      } else {
+        this.vx = U.damp(this.vx, mx * 245, 16, dt);
+        this.vy = U.damp(this.vy, my * 245, 16, dt);
+      }
+      this.px = U.clamp(this.px + this.vx * dt, 42, this.BW - 42);
+      this.py = U.clamp(this.py + this.vy * dt, 62, this.BH - 38);
+      if (Math.hypot(this.vx, this.vy) > 15) this.walk += dt * 9;
+
+      // Update fireflies
+      for (let i = this.flies.length - 1; i >= 0; i--) {
+        const f = this.flies[i];
+        f.phase += dt * 3;
+        f.x += (f.vx + Math.sin(f.phase) * 32) * dt;
+        f.y += (f.vy + Math.cos(f.phase * 1.2) * 28) * dt;
+        if (f.x < 50) { f.x = 50; f.vx = Math.abs(f.vx); }
+        if (f.x > this.BW - 50) { f.x = this.BW - 50; f.vx = -Math.abs(f.vx); }
+        if (f.y < 68) { f.y = 68; f.vy = Math.abs(f.vy); }
+        if (f.y > this.BH - 48) { f.y = this.BH - 48; f.vy = -Math.abs(f.vy); }
+        if (U.dist(this.px, this.py - 12, f.x, f.y) < 34) {
+          const val = f.star ? 2 : 1;
+          this.caught += val;
+          this.score += val * 40;
+          G.audio.sfx(f.star ? 'star' : 'crystal', { pitch: f.star ? 1.25 : 1.1, gap: 0.03 });
+          const vp = b.toView(f.x, f.y);
+          G.FX.sparkle(this.ps, vp.x, vp.y, f.star ? '#9fe8ff' : '#ffd36b', 10, 14);
+          this.flies.splice(i, 1);
+          this._spawnFly();
+          if (this.caught >= this.waveGoals[this.wave]) {
+            if (this.wave < 3) {
+              G.audio.sfx('success');
+              this._setupWave(this.wave + 1);
+            } else {
+              this.finish({
+                win: true,
+                score: this.score + Math.round(this.timeLeft * 15) + this.hp * 80,
+                title: 'Đèn Lồng Đom Đóm Sáng Rực!',
+                text: 'Bầu trời đêm bên Hồ Sen đang rực rỡ ánh đom đóm ấm áp rồi nè!',
+                firstRewards: [{ type: 'crystals', n: 15 }],
+                replayRewards: [],
+              });
+            }
+            return;
+          }
+        }
+      }
+
+      // Update thorny beetles
+      for (const bug of this.beetles) {
+        bug.x += bug.vx * dt; bug.y += bug.vy * dt;
+        if (bug.x < 46) { bug.x = 46; bug.vx = Math.abs(bug.vx); }
+        if (bug.x > this.BW - 46) { bug.x = this.BW - 46; bug.vx = -Math.abs(bug.vx); }
+        if (bug.y < 64) { bug.y = 64; bug.vy = Math.abs(bug.vy); }
+        if (bug.y > this.BH - 44) { bug.y = this.BH - 44; bug.vy = -Math.abs(bug.vy); }
+        if (this.invuln <= 0 && this.dashT <= 0 && U.dist(this.px, this.py - 10, bug.x, bug.y) < bug.r + 14) {
+          this.hp--;
+          this.invuln = 1.25;
+          this.shake = 10;
+          G.audio.sfx('hurt');
+          const vp = b.toView(this.px, this.py - 16);
+          G.FX.burst(this.ps, vp.x, vp.y, ['#ff6f9f', '#b9a4ff'], 18);
+          if (this.hp <= 0) {
+            this.finish({
+              win: false,
+              score: this.score,
+              title: 'Bị Bọ Gai Châm Mất Rồi!',
+              text: 'Hãy dùng Lướt (Space) để lách qua Bọ Gai Tối và ưu tiên bắt Đom Đóm Sao (+2) nhé!',
+            });
+            return;
+          }
+        }
+      }
+
+      this.timeLeft -= dt;
+      if (this.timeLeft <= 0) {
+        this.timeLeft = 0;
+        this.finish({
+          win: false,
+          score: this.score,
+          title: 'Hết Giờ Bắt Đom Đóm Rồi!',
+          text: `Bạn đã đi tới Đợt ${this.wave}/3! Nhanh tay hơn một chút và dùng Lướt để gom Đom Đóm Sao nhé!`,
+        });
+      }
+    }
+
+    playRender(ctx) {
+      const t = this.t;
+      G.resetTransform(ctx);
+      Art.sky(ctx, G.view.w, G.view.h, ['#0d132e', '#1a2654', '#263a68']);
+      const b = this._board();
+      ctx.save();
+      b.apply(ctx);
+      if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
+
+      ctx.fillStyle = '#182b3a'; Art.roundRect(ctx, 8, 8, this.BW - 16, this.BH - 16, 18); ctx.fill();
+      ctx.strokeStyle = '#6ecdf5'; ctx.lineWidth = 3; ctx.stroke();
+
+      // Moonlit pond clearing backdrop
+      ctx.fillStyle = 'rgba(110, 205, 245, 0.14)';
+      ctx.beginPath(); ctx.ellipse(420, 240, 320, 160, 0, 0, TAU); ctx.fill();
+
+      // Fireflies
+      for (const f of this.flies) {
+        const col = f.star ? '#7fe8ff' : '#ffd36b';
+        Art.glow(ctx, f.x, f.y, f.star ? 30 : 22, col, 0.7 + 0.25 * Math.sin(t * 8 + f.phase));
+        if (f.star) Art.star(ctx, f.x, f.y, 9, t * 2, '#9fe8ff', false);
+        else { ctx.fillStyle = '#fff6c2'; ctx.beginPath(); ctx.arc(f.x, f.y, 5.5, 0, TAU); ctx.fill(); }
+      }
+
+      // Thorny Beetles
+      for (const bug of this.beetles) {
+        Art.glow(ctx, bug.x, bug.y, 26, '#ff5f98', 0.45);
+        ctx.fillStyle = '#3a174a';
+        ctx.beginPath(); ctx.arc(bug.x, bug.y, bug.r, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#ff6f9f'; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.fillStyle = '#ff9ec7';
+        ctx.beginPath(); ctx.arc(bug.x - 5, bug.y - 3, 2.5, 0, TAU); ctx.arc(bug.x + 5, bug.y - 3, 2.5, 0, TAU); ctx.fill();
+      }
+
+      // Player & Cúnn
+      if (this.dashT > 0) Art.glow(ctx, this.px, this.py - 16, 36, '#9fe8ff', 0.7);
+      Art.companion(ctx, this.px - 26, this.py - 28, { state: 'run', face: this.dir === 'left' ? -1 : 1, t, scale: 0.85, accessory: G.state.companion.accessory });
+      Art.player(ctx, this.px, this.py, { dir: this.dir, walk: this.walk, moving: Math.hypot(this.vx, this.vy) > 15, z: this.dashT > 0 ? 6 : 0, t, hurt: this.invuln > 0 && this.dashT <= 0 });
+
+      Art.text(ctx, `Đợt ${this.wave}/3 · Bắt Đom Đóm: ${this.caught}/${this.waveGoals[this.wave]} · Né Bọ Gai Tím!`, 420, 32, { size: 13, color: '#ffe8a8', weight: 800 });
+      ctx.restore();
+    }
+  }
+  G.scenes.register('w1_fireflies', W1FirefliesScene);
 
   /* ------------------------------------------------------------------ */
   /*  World 1 Helpers & Procedural Art                                   */
@@ -6384,6 +6981,21 @@ window.CONFIG = {
     if (kCount >= 5) G.quest.complete(1, 'keepsakes');
     if (pCount >= 3) G.quest.complete(1, 'parts');
     if (wd.windmillFixed) G.quest.complete(1, 'windmill');
+    if (G.progress.mg('w1_flowers').done) G.quest.complete(1, 'flowers');
+    if (G.progress.mg('w1_fireflies').done) G.quest.complete(1, 'fireflies');
+  }
+
+  async function checkWorld1Complete(scene) {
+    syncW1Quests();
+    if (!scene || G.progress.isCompleted(1)) return false;
+    const { wd } = getW1Counts();
+    if (wd.windmillFixed && G.progress.mg('w1_flowers').done && G.progress.mg('w1_fireflies').done) {
+      await scene.wait(0.25);
+      G.FX.confetti(scene.ps, scene.player.x, scene.player.y - 40, 65);
+      await scene.awardWorldGem('Cầu Trời dẫn sang Thư Viện Suy Tư đang lấp lánh mở ra!');
+      return true;
+    }
+    return false;
   }
 
   function drawGiantWindmill(ctx, x, y, t, angle, lit) {
@@ -6488,9 +7100,11 @@ window.CONFIG = {
       wd.windmillFixed = true;
       G.quest.complete(1, 'windmill');
       G.FX.confetti(scene.ps, 1840, 340, 65);
-      await scene.awardWorldGem('Cầu Trời dẫn sang Thư Viện Suy Tư đang lấp lánh mở ra!');
+      const opened = await checkWorld1Complete(scene);
       await G.ui.dialog([
-        { who: 'Thợ Máy Milo', portrait: { kind: 'villager', hat: '#c8843c', color: '#7fb4ff', mood: 'happy' }, text: 'Nhìn những cánh quạt quay kìa! Mọi ngọn đèn trên thảo nguyên đều bừng sáng ánh vàng ấm áp rồi, và Cổng Vòm Trời ở phía đông cũng đã rộng mở!' },
+        { who: 'Thợ Máy Milo', portrait: { kind: 'villager', hat: '#c8843c', color: '#7fb4ff', mood: 'happy' }, text: opened
+          ? 'Nhìn những cánh quạt quay kìa! Mọi ngọn đèn trên thảo nguyên đều bừng sáng ánh vàng ấm áp rồi, và Cổng Vòm Trời ở phía đông cũng đã rộng mở!'
+          : 'Nhìn những cánh quạt quay kìa! Tuyệt lắm! Cậu nhớ giúp Cô Ong Flora tưới Vườn Hoa Cúc và thắp Đèn Lồng Đom Đóm bên Hồ Sen để mở Cổng Vòm Trời nữa nhé!' },
       ]);
     }
   }
@@ -6684,6 +7298,8 @@ window.CONFIG = {
         { id: 'keepsakes', text: `Tìm 5 món kỷ vật thất lạc của bé Pip trên thảo nguyên (${kCount}/5)`, done: kCount >= 5 },
         { id: 'parts',     text: `Thu thập 3 mảnh Trái Tim Cối Xay cho Thợ Máy Milo (${pCount}/3)`, done: pCount >= 3 },
         { id: 'windmill',  text: 'Sửa chữa & khởi động Cơ Chế Cối Xay của ngôi làng', done: !!wd.windmillFixed },
+        { id: 'flowers',   text: 'Dẫn nước đánh thức Vườn Hoa Cúc cho Cô Ong Flora', done: G.progress.mg('w1_flowers').done },
+        { id: 'fireflies', text: 'Bắt Đom Đóm Ánh Trăng bên Hồ Sen cho Đèn Lồng Luna', done: G.progress.mg('w1_fireflies').done },
       ]);
       syncW1Quests();
 
@@ -6824,6 +7440,60 @@ window.CONFIG = {
             await G.ui.dialog([
               { who: 'Pip', portrait: { kind: 'bunny', color: '#fff4ec', accent: '#ff9ec7', mood: 'happy' }, text: 'Cảm ơn cậu nhiều lắm vì đã tìm lại đủ từng món kỷ vật! Hãy mang chiếc Lò Xo Đồng Chính ấy đến cho Thợ Máy Milo bên Cối Xay Khổng Lồ nha!' },
             ]);
+          }
+        },
+      });
+
+      // NEW NPC: Flora (Quest 'flowers' -> 'w1_flowers' Pipe-Flow Minigame)
+      scene.addNpc({
+        id: 'w1_flora', name: 'Cô Ong Flora', x: 328, y: 585,
+        critter: { kind: 'cat', color: '#ffd36b', accent: '#ff9ec7' },
+        bubble: () => (!G.progress.mg('w1_flowers').done ? '!' : null),
+        async onInteract(sc) {
+          const done = G.progress.mg('w1_flowers').done;
+          if (done) {
+            const ch = await G.ui.dialog([
+              { who: 'Cô Ong Flora', portrait: { kind: 'cat', color: '#ffd36b', accent: '#ff9ec7', mood: 'happy' }, text: 'Vườn hoa cúc thơm ngát cả thảo nguyên rồi nè! Cậu có muốn chơi lại Dẫn Nước Vườn Hoa với đường ống mới không?' },
+              { who: 'Cô Ong Flora', choices: ['Chơi lại Dẫn Nước Vườn Hoa', 'Để lúc khác nha'], text: 'Chọn nhé:' },
+            ]);
+            if (ch === 0) await G.scenes.push('w1_flowers');
+            return;
+          }
+          await G.ui.dialog([
+            { who: 'Cô Ong Flora', portrait: { kind: 'cat', color: '#ffd36b', accent: '#ff9ec7' }, text: 'Chào {player}! Hệ thống ống tre tưới luống hoa cúc bị gió thổi xoay lung tung hết rồi. Cậu giúp mình xoay ống dẫn nước cho hoa nở lại nhé!' },
+          ]);
+          const res = await G.scenes.push('w1_flowers');
+          if (res && res.won) {
+            G.quest.complete(1, 'flowers');
+            G.FX.confetti(sc.ps, 410, 620, 45);
+            await checkWorld1Complete(sc);
+          }
+        },
+      });
+
+      // NEW NPC: Luna Lantern Keeper (Quest 'fireflies' -> 'w1_fireflies' Action Minigame)
+      scene.addNpc({
+        id: 'w1_luna', name: 'Đèn Lồng Luna', x: 1212, y: 695,
+        critter: { kind: 'owl', color: '#9fe8ff', accent: '#ffd36b' },
+        bubble: () => (!G.progress.mg('w1_fireflies').done ? '!' : null),
+        async onInteract(sc) {
+          const done = G.progress.mg('w1_fireflies').done;
+          if (done) {
+            const ch = await G.ui.dialog([
+              { who: 'Đèn Lồng Luna', portrait: { kind: 'owl', color: '#9fe8ff', accent: '#ffd36b', mood: 'happy' }, text: 'Chiếc đèn lồng đom đóm bên hồ sen đang lung linh quá chừng! Cậu có muốn bắt thêm Đom Đóm Ánh Trăng không?' },
+              { who: 'Đèn Lồng Luna', choices: ['Chơi lại Bắt Đom Đóm', 'Để lúc khác nha'], text: 'Chọn nhé:' },
+            ]);
+            if (ch === 0) await G.scenes.push('w1_fireflies');
+            return;
+          }
+          await G.ui.dialog([
+            { who: 'Đèn Lồng Luna', portrait: { kind: 'owl', color: '#9fe8ff', accent: '#ffd36b' }, text: 'Chào {player}! Những chú Đom Đóm Ánh Trăng bên Hồ Sen đang bị bầy Bọ Gai Tối quấy rối. Cậu giúp mình gom đủ đom đóm qua 3 đợt để thắp sáng hồ sen nhé!' },
+          ]);
+          const res = await G.scenes.push('w1_fireflies');
+          if (res && res.won) {
+            G.quest.complete(1, 'fireflies');
+            G.FX.confetti(sc.ps, 1180, 695, 45);
+            await checkWorld1Complete(sc);
           }
         },
       });
@@ -7598,77 +8268,176 @@ window.CONFIG = {
     ctx.restore();
   }
 
-  const RUNE_ROUNDS = [
-    {
-      title: 'Phiến Đá I · Nhịp Điệu Trời & Vàng',
-      hint: 'Hãy để ý cả vòng Hình (Trăng → Sao → Mặt Trời) lẫn màu sắc xen kẽ (Xanh Ngọc ↔ Vàng) nhé!',
+  function generateRuneRounds(seed) {
+    const r = U.rng(seed || 2026);
+    const pickOther = (arr, exclude) => {
+      const pool = arr.filter((x) => x !== exclude);
+      return pool[r.int(0, pool.length - 1)];
+    };
+    const shuffleChoices = (list) => {
+      const a = list.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = r.int(0, i);
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    };
+
+    // Round 1: Multi-cycle sequence (3 shapes x 2 colors, variable start & missing slot)
+    const shapes1 = ['moon', 'star', 'sun'];
+    const cols1 = r.pick([['cyan', 'gold'], ['pink', 'cyan'], ['lavender', 'gold'], ['mint', 'pink']]);
+    const shOff1 = r.int(0, 2);
+    const shDir1 = r() < 0.5 ? 1 : 2;
+    const colOff1 = r.int(0, 1);
+    const full1 = Array.from({ length: 6 }, (_, i) => ({
+      kind: 'r1',
+      shape: shapes1[(shOff1 + i * shDir1) % 3],
+      color: cols1[(colOff1 + i) % 2],
+    }));
+    const miss1 = r.pick([4, 5]);
+    const ans1 = Object.assign({ correct: true }, full1[miss1]);
+    const r1 = {
+      title: 'Phiến Đá I · Nhịp Điệu Trời & Sao',
+      hint: 'Quan sát chu kỳ 3 Hình (Trăng, Sao, Mặt Trời) kết hợp 2 Màu xen kẽ qua từng ô nhé!',
       mode: 'seq',
-      seq: [
-        { kind: 'r1', shape: 'moon', color: 'cyan' },
-        { kind: 'r1', shape: 'star', color: 'gold' },
-        { kind: 'r1', shape: 'sun',  color: 'cyan' },
-        { kind: 'r1', shape: 'moon', color: 'gold' },
-        { kind: 'r1', shape: 'star', color: 'cyan' },
-      ],
-      choices: [
-        { kind: 'r1', shape: 'sun',  color: 'gold', correct: true },
-        { kind: 'r1', shape: 'sun',  color: 'cyan' },
-        { kind: 'r1', shape: 'moon', color: 'gold' },
-        { kind: 'r1', shape: 'star', color: 'gold' },
-      ],
-    },
-    {
+      seq: full1.map((it, idx) => (idx === miss1 ? null : it)),
+      choices: shuffleChoices([
+        ans1,
+        { kind: 'r1', shape: ans1.shape, color: pickOther(cols1, ans1.color) },
+        { kind: 'r1', shape: pickOther(shapes1, ans1.shape), color: ans1.color },
+        { kind: 'r1', shape: pickOther(shapes1, ans1.shape), color: pickOther(cols1, ans1.color) },
+      ]),
+    };
+
+    // Round 2: Accelerating / Reversing Star Compass
+    const dir2 = r() < 0.5 ? 1 : -1;
+    const startRot2 = r.int(0, 3);
+    const accel2 = r() < 0.5;
+    const cols2 = ['gold', 'cyan', 'pink'];
+    const colStart2 = r.int(0, 2);
+    const dots2 = ['top', 'center'];
+    const dotStart2 = r.int(0, 1);
+    let curRot = startRot2;
+    const full2 = [];
+    for (let i = 0; i < 6; i++) {
+      if (i > 0) curRot = ((curRot + dir2 * (accel2 ? i : 1)) % 4 + 4) % 4;
+      full2.push({
+        kind: 'r2',
+        rot: curRot,
+        color: accel2 ? cols2[colStart2] : cols2[(colStart2 + i) % 3],
+        dot: dots2[(dotStart2 + i) % 2],
+      });
+    }
+    const miss2 = 5;
+    const ans2 = Object.assign({ correct: true }, full2[miss2]);
+    const r2 = {
       title: 'Phiến Đá II · La Bàn Tinh Tú',
-      hint: 'Mũi tên xoay 90° theo chiều kim đồng hồ mỗi bước, còn viên ngọc hồng thì luân phiên Viền ↔ Tâm!',
+      hint: accel2
+        ? 'Góc xoay tăng dần theo nhịp (+1, +2, +3, +4, +5 bước 90°) và chấm hồng luân phiên Viền ↔ Tâm!'
+        : 'Mũi tên xoay đều 90° mỗi bước, màu đổi theo vòng 3 màu, còn chấm hồng luân phiên Viền ↔ Tâm!',
       mode: 'seq',
-      seq: [
-        { kind: 'r2', rot: 0, color: 'gold', dot: 'top' },
-        { kind: 'r2', rot: 1, color: 'gold', dot: 'center' },
-        { kind: 'r2', rot: 2, color: 'gold', dot: 'top' },
-        { kind: 'r2', rot: 3, color: 'gold', dot: 'center' },
-        { kind: 'r2', rot: 0, color: 'gold', dot: 'top' },
-      ],
-      choices: [
-        { kind: 'r2', rot: 1, color: 'gold', dot: 'top' },
-        { kind: 'r2', rot: 1, color: 'gold', dot: 'center', correct: true },
-        { kind: 'r2', rot: 2, color: 'gold', dot: 'center' },
-        { kind: 'r2', rot: 3, color: 'gold', dot: 'center' },
-      ],
-    },
-    {
+      seq: full2.map((it, idx) => (idx === miss2 ? null : it)),
+      choices: shuffleChoices([
+        ans2,
+        { kind: 'r2', rot: ans2.rot, color: ans2.color, dot: ans2.dot === 'top' ? 'center' : 'top' },
+        { kind: 'r2', rot: (ans2.rot + 1) % 4, color: ans2.color, dot: ans2.dot },
+        { kind: 'r2', rot: (ans2.rot + 2) % 4, color: accel2 ? ans2.color : pickOther(cols2, ans2.color), dot: ans2.dot },
+      ]),
+    };
+
+    // Round 3: 3x3 Latin-Square Matrix (randomized permutation & random missing cell)
+    const shapes3 = ['crescent', 'star4', 'diamond'];
+    const cols3 = ['pink', 'cyan', 'gold'];
+    const rowPerm = r.pick([[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]);
+    const colPerm = r.pick([[0, 1, 2], [0, 2, 1], [1, 2, 0], [2, 1, 0]]);
+    const full3 = [];
+    for (let rr = 0; rr < 3; rr++) {
+      for (let cc = 0; cc < 3; cc++) {
+        const sIdx = (rowPerm[rr] + colPerm[cc]) % 3;
+        const cIdx = (rowPerm[rr] + 2 * colPerm[cc]) % 3;
+        full3.push({ kind: 'r3', shape: shapes3[sIdx], color: cols3[cIdx] });
+      }
+    }
+    const miss3 = r.int(0, 8);
+    const ans3 = Object.assign({ correct: true }, full3[miss3]);
+    const r3 = {
       title: 'Phiến Đá III · Ma Trận Tam Hợp',
-      hint: 'Mỗi hàng và cột đều có đủ 1 Trăng Khuyết, 1 Sao 4 Cánh, 1 Hình Thoi — và đủ 3 màu Hồng, Xanh Ngọc, Vàng!',
+      hint: 'Mỗi hàng và mỗi cột đều chứa đủ cả 3 Hình (Trăng, Sao, Thoi) và đủ cả 3 Màu (Hồng, Xanh, Vàng)!',
       mode: 'matrix',
-      matrix: [
-        { kind: 'r3', shape: 'crescent', color: 'pink' }, { kind: 'r3', shape: 'star4', color: 'cyan' }, { kind: 'r3', shape: 'diamond', color: 'gold' },
-        { kind: 'r3', shape: 'star4', color: 'gold' },    { kind: 'r3', shape: 'diamond', color: 'pink' }, { kind: 'r3', shape: 'crescent', color: 'cyan' },
-        { kind: 'r3', shape: 'diamond', color: 'cyan' },  { kind: 'r3', shape: 'crescent', color: 'gold' }, null,
-      ],
-      choices: [
-        { kind: 'r3', shape: 'star4',    color: 'gold' },
-        { kind: 'r3', shape: 'crescent', color: 'pink' },
-        { kind: 'r3', shape: 'star4',    color: 'pink', correct: true },
-        { kind: 'r3', shape: 'diamond',  color: 'pink' },
-      ],
-    },
-    {
+      matrix: full3.map((it, idx) => (idx === miss3 ? null : it)),
+      choices: shuffleChoices([
+        ans3,
+        { kind: 'r3', shape: ans3.shape, color: pickOther(cols3, ans3.color) },
+        { kind: 'r3', shape: pickOther(shapes3, ans3.shape), color: ans3.color },
+        { kind: 'r3', shape: pickOther(shapes3, ans3.shape), color: pickOther(cols3, ans3.color) },
+      ]),
+    };
+
+    // Round 4: Blooming Constellation (petals ±1, rotation step, 3-color cycle)
+    const cols4 = ['lavender', 'cyan', 'gold', 'pink'];
+    const cPick4 = [cols4[r.int(0, 3)]];
+    while (cPick4.length < 3) {
+      const c = cols4[r.int(0, 3)];
+      if (!cPick4.includes(c)) cPick4.push(c);
+    }
+    const grow4 = r() < 0.55;
+    const basePetals = grow4 ? 3 : 7;
+    const rotStep4 = r.pick([1, 2, 5]);
+    const rot0 = r.int(0, 5);
+    const full4 = Array.from({ length: 5 }, (_, i) => ({
+      kind: 'r4',
+      petals: grow4 ? basePetals + i : basePetals - i,
+      rotStep: (rot0 + i * rotStep4) % 6,
+      color: cPick4[i % 3],
+    }));
+    const miss4 = r.pick([3, 4]);
+    const ans4 = Object.assign({ correct: true }, full4[miss4]);
+    const r4 = {
       title: 'Phiến Đá IV · Chòm Sao Nở Hoa',
-      hint: 'Mỗi bước thêm +1 cánh hoa (3→4→5→6→7), đầu chấm trắng xoay 60° thuận chiều kim đồng hồ, và màu luân phiên Tím → Xanh → Vàng!',
+      hint: `Mỗi bước ${grow4 ? '+1' : '-1'} cánh hoa, chấm trắng xoay đều theo góc cố định, và màu lặp theo vòng 3 màu!`,
       mode: 'seq',
-      seq: [
-        { kind: 'r4', petals: 3, rotStep: 0, color: 'lavender' },
-        { kind: 'r4', petals: 4, rotStep: 1, color: 'cyan' },
-        { kind: 'r4', petals: 5, rotStep: 2, color: 'gold' },
-        { kind: 'r4', petals: 6, rotStep: 3, color: 'lavender' },
-      ],
-      choices: [
-        { kind: 'r4', petals: 7, rotStep: 4, color: 'gold' },
-        { kind: 'r4', petals: 6, rotStep: 4, color: 'cyan' },
-        { kind: 'r4', petals: 7, rotStep: 4, color: 'cyan', correct: true },
-        { kind: 'r4', petals: 8, rotStep: 2, color: 'cyan' },
-      ],
-    },
-  ];
+      seq: full4.map((it, idx) => (idx === miss4 ? null : it)),
+      choices: shuffleChoices([
+        ans4,
+        { kind: 'r4', petals: ans4.petals, rotStep: ans4.rotStep, color: pickOther(cPick4, ans4.color) },
+        { kind: 'r4', petals: Math.max(3, Math.min(8, ans4.petals + (grow4 ? -1 : 1))), rotStep: ans4.rotStep, color: ans4.color },
+        { kind: 'r4', petals: ans4.petals, rotStep: (ans4.rotStep + 2) % 6, color: ans4.color },
+      ]),
+    };
+
+    // Round 5 (NEW HARD STAGE): 3x3 Dual-Rule Floral Matrix
+    const cols5 = ['cyan', 'gold', 'pink'];
+    const pBase = r.pick([[3, 4, 5], [4, 5, 6], [5, 6, 7]]);
+    const rShift = r.int(0, 2);
+    const byRow = r() < 0.5;
+    const full5 = [];
+    for (let rr = 0; rr < 3; rr++) {
+      for (let cc = 0; cc < 3; cc++) {
+        full5.push({
+          kind: 'r4',
+          petals: byRow ? pBase[rr] : pBase[cc],
+          rotStep: ((byRow ? cc * 2 : rr * 2) + rShift) % 6,
+          color: cols5[(rr + cc) % 3],
+        });
+      }
+    }
+    const miss5 = r.pick([4, 5, 7, 8]);
+    const ans5 = Object.assign({ correct: true }, full5[miss5]);
+    const r5 = {
+      title: 'Phiến Đá V · Ma Trận Hoa Tinh Tú',
+      hint: 'Phân tích đồng thời 3 quy luật: Số cánh hoa cố định theo hàng/cột, chấm trắng xoay +120° theo chiều còn lại, và màu đủ 3 sắc mỗi hàng cột!',
+      mode: 'matrix',
+      matrix: full5.map((it, idx) => (idx === miss5 ? null : it)),
+      choices: shuffleChoices([
+        ans5,
+        { kind: 'r4', petals: ans5.petals, rotStep: (ans5.rotStep + 2) % 6, color: ans5.color },
+        { kind: 'r4', petals: ans5.petals, rotStep: ans5.rotStep, color: pickOther(cols5, ans5.color) },
+        { kind: 'r4', petals: ans5.petals === pBase[2] ? pBase[0] : ans5.petals + 1, rotStep: ans5.rotStep, color: ans5.color },
+      ]),
+    };
+
+    return [r1, r2, r3, r4, r5];
+  }
 
   class W2RunesScene extends G.MinigameScene {
     constructor() {
@@ -7678,18 +8447,26 @@ window.CONFIG = {
         world: 2,
         title: 'Chuỗi Cổ Ngữ',
         kind: 'Logic Hoa Văn',
-        intro: 'Quan sát quy luật hoa văn khắc trên 4 phiến đá sao cổ đại và chọn cổ ngữ hoàn thiện từng chuỗi nhé!',
+        intro: 'Quan sát quy luật hoa văn khắc trên 5 phiến đá sao cổ đại và chọn cổ ngữ hoàn thiện từng chuỗi nhé! Mỗi lần chơi lại, các phiến đá sẽ biến hóa thành quy luật mới.',
         how: [
-          'Quan sát kỹ hình dáng, màu sắc, góc xoay hoặc tính đối xứng trên phiến đá.',
-          'Chạm vào ô cổ ngữ đúng nhất trong 4 lựa chọn ở phía dưới.',
+          'Quan sát kỹ hình dáng, màu sắc, góc xoay, số cánh hoa và tính đối xứng trên phiến đá.',
+          'Chạm vào ô cổ ngữ đúng nhất trong 4 lựa chọn ở phía dưới (ô ? có thể nằm giữa chuỗi hoặc trong ma trận!).',
           'Cậu có 3 Trái Tim — nếu chọn nhầm một chút, gợi ý nhỏ xinh của học giả sẽ hé lộ quy luật ngay!',
         ],
         controls: 'Nhấp / Chạm một trong 4 ô cổ ngữ',
         replayable: true,
       };
+      this._retryCount = 0;
+    }
+
+    retry() {
+      this._retryCount = (this._retryCount || 0) + 1;
+      super.retry();
     }
 
     initGame() {
+      const plays = (G.progress && G.progress.mg && G.progress.mg(this.meta.id).plays) || 0;
+      this.rounds = generateRuneRounds(2026 + plays * 997 + (this._retryCount || 0) * 131);
       this.round = 0;
       this.hearts = 3;
       this._loadRound(0);
@@ -7697,7 +8474,7 @@ window.CONFIG = {
 
     _loadRound(idx) {
       this.round = idx;
-      const def = RUNE_ROUNDS[idx];
+      const def = this.rounds[idx];
       this.curChoices = def.choices.map((c) => Object.assign({ wrong: false }, c));
       this.showHint = false;
       this.solvedAnim = 0;
@@ -7707,7 +8484,7 @@ window.CONFIG = {
     _board() { return G.fitBox(840, 460, 14, 44, 12); }
 
     hudText() {
-      return `Phiến đá: <b>${this.round + 1}/4</b> · Trái tim: <b>${'♥'.repeat(this.hearts)}${'♡'.repeat(3 - this.hearts)}</b>`;
+      return `Phiến đá: <b>${this.round + 1}/${this.rounds.length}</b> · Trái tim: <b>${'♥'.repeat(this.hearts)}${'♡'.repeat(3 - this.hearts)}</b>`;
     }
 
     _choiceRect(i) {
@@ -7732,15 +8509,16 @@ window.CONFIG = {
             G.FX.burst(this.ps, vp.x, vp.y, ['#ffd36b', '#9ff0c4', '#7fe8ff'], 28);
             this.after(0.85, () => {
               this.solvedChoice = null;
-              if (this.round < RUNE_ROUNDS.length - 1) {
+              if (this.round < this.rounds.length - 1) {
                 this._loadRound(this.round + 1);
               } else {
                 this.finish({
                   win: true,
-                  score: this.hearts * 100,
-                  title: 'Đã Giải Mã Các Phiến Đá!',
-                  text: 'Cả bốn phiến đá ánh sao cổ đại đều ngân vang hòa điệu rồi!',
+                  score: this.hearts * 120,
+                  title: 'Đã Giải Mã Cả 5 Phiến Đá!',
+                  text: 'Cả năm phiến đá ánh sao cổ đại đều ngân vang hòa điệu rồi!',
                   firstRewards: [{ type: 'crystals', n: 18 }],
+                  replayRewards: [],
                 });
               }
             });
@@ -7752,7 +8530,7 @@ window.CONFIG = {
             if (this.hearts <= 0) {
               this.locked = true;
               this.after(0.6, () => {
-                this.finish({ win: false, title: 'Hết Trái Tim Rồi', text: 'Thử ngắm lại cách hình dáng và màu sắc thay đổi qua từng bước xem sao nhé!' });
+                this.finish({ win: false, title: 'Hết Trái Tim Rồi', text: 'Thử ngắm lại cách hình dáng, góc xoay và màu sắc thay đổi qua từng bước xem sao nhé!' });
               });
             }
           }
@@ -7772,33 +8550,28 @@ window.CONFIG = {
       ctx.save();
       b.apply(ctx);
 
-      const def = RUNE_ROUNDS[this.round];
+      const def = this.rounds[this.round];
       ctx.fillStyle = '#1d1642'; Art.roundRect(ctx, 20, 16, 800, 428, 18); ctx.fill();
       ctx.strokeStyle = '#9b82db'; ctx.lineWidth = 3; ctx.stroke();
       Art.text(ctx, def.title, 420, 44, { size: 16, color: '#ffe8a8', weight: 800 });
 
-      // Sequence or 3x3 Matrix display area
       if (def.mode === 'seq') {
-        const n = def.seq.length + 1;
+        const n = def.seq.length;
         const tw = 90, th = 96, gap = 16;
         const sx = (840 - (n * tw + (n - 1) * gap)) / 2, sy = 128;
         for (let i = 0; i < n; i++) {
           const x = sx + i * (tw + gap);
-          const isSlot = i === def.seq.length;
+          const item = def.seq[i];
+          const isSlot = item === null;
           ctx.fillStyle = isSlot ? '#2f2366' : '#261d52';
           Art.roundRect(ctx, x, sy, tw, th, 12); ctx.fill();
           ctx.strokeStyle = isSlot ? '#ffd36b' : '#6f5ba8';
           ctx.lineWidth = isSlot ? 2.5 : 1.8; ctx.stroke();
-          if (!isSlot) {
-            drawRuneGlyph(ctx, x + tw / 2, sy + th / 2, 66, def.seq[i], this.t);
-          } else if (this.solvedChoice) {
-            drawRuneGlyph(ctx, x + tw / 2, sy + th / 2, 66, this.solvedChoice, this.t);
-          } else {
-            Art.text(ctx, '?', x + tw / 2, sy + th / 2, { size: 32, color: '#ffd36b', weight: 800 });
-          }
+          if (!isSlot) drawRuneGlyph(ctx, x + tw / 2, sy + th / 2, 66, item, this.t);
+          else if (this.solvedChoice) drawRuneGlyph(ctx, x + tw / 2, sy + th / 2, 66, this.solvedChoice, this.t);
+          else Art.text(ctx, '?', x + tw / 2, sy + th / 2, { size: 32, color: '#ffd36b', weight: 800 });
         }
       } else {
-        // 3x3 Matrix
         const cs = 70, gap = 8;
         const sx = (840 - (3 * cs + 2 * gap)) / 2, sy = 68;
         for (let i = 0; i < 9; i++) {
@@ -7815,12 +8588,10 @@ window.CONFIG = {
         }
       }
 
-      // Hint or prompt banner
       Art.text(ctx, this.showHint ? ('Gợi ý: ' + def.hint) : 'Chọn cổ ngữ bên dưới để hoàn thiện quy luật nhé:', 420, 306, {
-        size: 12, color: this.showHint ? '#ffd36b' : '#d6c8ff',
+        size: 11.5, color: this.showHint ? '#ffd36b' : '#d6c8ff',
       });
 
-      // 4 Choices
       for (let i = 0; i < this.curChoices.length; i++) {
         const ch = this.curChoices[i], r = this._choiceRect(i);
         ctx.save();
@@ -7845,38 +8616,92 @@ window.CONFIG = {
     large:  { r: 56, teeth: 16, label: 'Lớn (56)', color: '#7fd4b8', rim: '#3c856d' },
   };
 
-  const GEAR_STAGES = [
-    {
-      name: 'Màn 1 · Chuỗi Tinh Bàn Chính',
-      fixed: [
-        { role: 'input',  size: 'medium', x: 275, y: 250 },
-        { role: 'output', size: 'large',  x: 599, y: 244 },
-      ],
-      pegs: [
-        { x: 373, y: 250 }, // Large (56)
-        { x: 459, y: 202 }, // Medium (42)
-        { x: 515, y: 244 }, // Small (28)
-        { x: 373, y: 348 }, // Decoy peg
-      ],
-      tray: ['large', 'medium', 'small', 'medium'],
-    },
-    {
-      name: 'Màn 2 · Đôi Vòng Thiên Cầu',
-      fixed: [
-        { role: 'input',  size: 'small',  x: 265, y: 240 },
-        { role: 'output', size: 'medium', x: 567, y: 180 },
-        { role: 'output', size: 'medium', x: 623, y: 300 },
-      ],
-      pegs: [
-        { x: 349, y: 240 }, // Large (56)
-        { x: 427, y: 180 }, // Medium (42)
-        { x: 497, y: 180 }, // Small (28)
-        { x: 427, y: 300 }, // Medium (42)
-        { x: 525, y: 300 }, // Large (56)
-        { x: 349, y: 142 }, // Triangle jam decoy peg
-      ],
-      tray: ['large', 'large', 'medium', 'medium', 'small', 'medium'],
-    },
+  const GEAR_STAGE_VARIANTS = [
+    // Stage 1: Single output with required spin direction (2 variants)
+    [
+      {
+        name: 'Màn 1 · Chuỗi Tinh Bàn Chính (A)',
+        fixed: [
+          { role: 'input',  size: 'medium', x: 260, y: 240 },
+          { role: 'output', size: 'large',  x: 579, y: 224, reqDir: 1 },
+        ],
+        pegs: [
+          { x: 358, y: 240 }, { x: 438, y: 184 }, { x: 495, y: 224 }, { x: 383, y: 335 },
+        ],
+        tray: ['large', 'medium', 'small', 'medium', 'small'],
+      },
+      {
+        name: 'Màn 1 · Chuỗi Tinh Bàn Chính (B)',
+        fixed: [
+          { role: 'input',  size: 'small',  x: 260, y: 280 },
+          { role: 'output', size: 'medium', x: 626, y: 259, reqDir: -1 },
+        ],
+        pegs: [
+          { x: 326, y: 256 }, { x: 415, y: 215 }, { x: 495, y: 271 }, { x: 563, y: 289 }, { x: 344, y: 324 },
+        ],
+        tray: ['large', 'medium', 'medium', 'small', 'small'],
+      },
+    ],
+    // Stage 2: Twin outputs with opposite required spin directions (2 variants)
+    [
+      {
+        name: 'Màn 2 · Đôi Vòng Thiên Cầu (A)',
+        fixed: [
+          { role: 'input',  size: 'small',  x: 255, y: 240 },
+          { role: 'output', size: 'medium', x: 552, y: 174, reqDir: 1 },
+          { role: 'output', size: 'medium', x: 627, y: 297, reqDir: -1 },
+        ],
+        pegs: [
+          { x: 339, y: 240 }, { x: 412, y: 174 }, { x: 482, y: 174 },
+          { x: 393, y: 304 }, { x: 476, y: 319 }, { x: 557, y: 297 }, { x: 332, y: 156 },
+        ],
+        tray: ['large', 'large', 'medium', 'small', 'small', 'small', 'medium'],
+      },
+      {
+        name: 'Màn 2 · Đôi Vòng Thiên Cầu (B)',
+        fixed: [
+          { role: 'input',  size: 'medium', x: 255, y: 235 },
+          { role: 'output', size: 'small',  x: 539, y: 158, reqDir: 1 },
+          { role: 'output', size: 'large',  x: 623, y: 312, reqDir: -1 },
+        ],
+        pegs: [
+          { x: 325, y: 235 }, { x: 409, y: 235 }, { x: 469, y: 158 },
+          { x: 469, y: 312 }, { x: 539, y: 312 }, { x: 327, y: 165 },
+        ],
+        tray: ['large', 'medium', 'medium', 'small', 'small', 'large'],
+      },
+    ],
+    // Stage 3 (NEW!): Triple outputs with exact spin directions (2 variants)
+    [
+      {
+        name: 'Màn 3 · Đại Tinh Bàn Tam Cực (A)',
+        fixed: [
+          { role: 'input',  size: 'medium', x: 260, y: 235 },
+          { role: 'output', size: 'small',  x: 541, y: 155, reqDir: 1 },
+          { role: 'output', size: 'small',  x: 666, y: 235, reqDir: -1 },
+          { role: 'output', size: 'large',  x: 482, y: 325, reqDir: -1 },
+        ],
+        pegs: [
+          { x: 358, y: 235 }, { x: 403, y: 164 }, { x: 471, y: 149 },
+          { x: 456, y: 235 }, { x: 526, y: 235 }, { x: 596, y: 235 }, { x: 400, y: 308 },
+        ],
+        tray: ['large', 'medium', 'medium', 'medium', 'small', 'small', 'small'],
+      },
+      {
+        name: 'Màn 3 · Đại Tinh Bàn Tam Cực (B)',
+        fixed: [
+          { role: 'input',  size: 'small',  x: 255, y: 235 },
+          { role: 'output', size: 'medium', x: 464, y: 146, reqDir: -1 },
+          { role: 'output', size: 'medium', x: 633, y: 235, reqDir: 1 },
+          { role: 'output', size: 'small',  x: 571, y: 329, reqDir: -1 },
+        ],
+        pegs: [
+          { x: 339, y: 235 }, { x: 437, y: 235 }, { x: 380, y: 146 },
+          { x: 535, y: 235 }, { x: 435, y: 305 }, { x: 501, y: 329 }, { x: 365, y: 315 },
+        ],
+        tray: ['large', 'large', 'medium', 'medium', 'medium', 'small', 'small'],
+      },
+    ],
   ];
 
   function drawClockGear(ctx, x, y, sizeKey, angle, role, jammed, litOutput) {
@@ -7921,32 +8746,47 @@ window.CONFIG = {
         world: 2,
         title: 'Thư Viện Cơ Khí',
         kind: 'Giải Đố Bánh Răng',
-        intro: 'Hãy gắn các bánh răng đồng lên trục để truyền chuyển động từ Bánh Răng Dẫn Xanh Ngọc tới mọi Bánh Răng Thiên Cầu Tím nhé!',
+        intro: 'Hãy gắn các bánh răng đồng lên trục để truyền chuyển động từ Bánh Răng Dẫn Xanh Ngọc tới mọi Bánh Răng Thiên Cầu Tím theo đúng chiều quay (↻ / ↺) nhé!',
         how: [
           'Kéo một bánh răng từ khay bên trái vào trục đồng trống (hoặc chạm vào bánh răng rồi chạm vào trục).',
           'Chạm vào bánh răng đã đặt trên bảng để trả nó về khay.',
-          'Các bánh răng ăn khớp êm ái khi răng chạm nhau — cẩn thận đừng để chồng lên nhau hay kẹt vòng tam giác nhé!',
+          'Chú ý chiều quay yêu cầu (↻ thuận / ↺ ngược) trên từng Bánh Răng Thiên Cầu qua 3 màn — mỗi lần chơi lại bố cục sẽ đổi mới!',
         ],
         controls: 'Kéo hoặc Chạm để đặt bánh răng · Chạm bánh răng đã đặt để gỡ ra',
         replayable: true,
       };
+      this._retryCount = 0;
+    }
+
+    retry() {
+      this._retryCount = (this._retryCount || 0) + 1;
+      super.retry();
     }
 
     initGame() {
+      const plays = (G.progress && G.progress.mg && G.progress.mg(this.meta.id).plays) || 0;
+      this._variant = (plays + (this._retryCount || 0)) % 2;
       this._loadStage(0);
+    }
+
+    _stageDef(idx) {
+      const pool = GEAR_STAGE_VARIANTS[idx];
+      return pool[this._variant % pool.length];
     }
 
     _loadStage(idx) {
       this.stage = idx;
-      const st = GEAR_STAGES[idx];
+      const st = this._stageDef(idx);
       this.fixed = st.fixed.map((f) => ({
         role: f.role, size: f.size, r: GEAR_SIZES[f.size].r, x: f.x, y: f.y,
-        angle: 0, speed: 0, dir: 0,
+        reqDir: f.reqDir || 0, angle: 0, speed: 0, dir: 0,
       }));
       this.pegs = st.pegs.map((p, i) => ({ id: i, x: p.x, y: p.y, gear: null }));
+      const rowH = st.tray.length >= 7 ? 53 : 60;
+      const startY = st.tray.length >= 7 ? 74 : 78;
       this.tray = st.tray.map((sz, i) => ({
         idx: i, size: sz, used: false,
-        x: 108, y: 74 + i * 62, w: 154, h: 52,
+        x: 108, y: startY + i * rowH, w: 154, h: rowH - 8,
       }));
       this.selectedTray = null;
       this.drag = null;
@@ -7958,10 +8798,14 @@ window.CONFIG = {
 
     _board() { return G.fitBox(840, 460, 14, 44, 12); }
 
+    _outputOk(o) {
+      return !this.jammed && Math.abs(o.speed) > 0.01 && (!o.reqDir || o.dir === o.reqDir);
+    }
+
     hudText() {
       const outs = this.fixed.filter((f) => f.role === 'output');
-      const spinning = outs.filter((f) => !this.jammed && Math.abs(f.speed) > 0.01).length;
-      return `Màn: <b>${this.stage + 1}/2</b> · Vòng thiên cầu: <b>${spinning}/${outs.length}</b>${this.jammed ? ' · <b style="color:#ff8fb8">BỊ KẸT!</b>' : ''}`;
+      const spinning = outs.filter((f) => this._outputOk(f)).length;
+      return `Màn: <b>${this.stage + 1}/${GEAR_STAGE_VARIANTS.length}</b> · Vòng thiên cầu: <b>${spinning}/${outs.length}</b>${this.jammed ? ' · <b style="color:#ff8fb8">BỊ KẸT!</b>' : ''}`;
     }
 
     _allGears() {
@@ -8102,7 +8946,7 @@ window.CONFIG = {
       }
 
       const outs = this.fixed.filter((f) => f.role === 'output');
-      const allSpin = !this.jammed && outs.length > 0 && outs.every((o) => Math.abs(o.speed) > 0.01);
+      const allSpin = !this.jammed && outs.length > 0 && outs.every((o) => this._outputOk(o));
       if (allSpin && !this.cleared) {
         this.winHold = Math.min(1, this.winHold + dt * 1.4);
         if (Math.random() < 0.35) {
@@ -8115,16 +8959,17 @@ window.CONFIG = {
         if (this.winHold >= 1) {
           this.cleared = true;
           G.audio.sfx('success');
-          if (this.stage < GEAR_STAGES.length - 1) {
+          if (this.stage < GEAR_STAGE_VARIANTS.length - 1) {
             this.after(0.75, () => this._loadStage(this.stage + 1));
           } else {
             this.after(0.8, () => {
               this.finish({
                 win: true,
-                score: 250,
-                title: 'Tinh Bàn Đã Hoạt Động Lại!',
-                text: 'Những vòng thiên cầu bằng đồng tráng lệ lại xoay êm ái như xưa rồi!',
+                score: 300,
+                title: 'Đại Tinh Bàn Đã Hoạt Động Lại!',
+                text: 'Cả ba hệ thống bánh răng thiên cầu đều xoay đúng chiều êm ái như xưa rồi!',
                 firstRewards: [{ type: 'crystals', n: 20 }],
+                replayRewards: [],
               });
             });
           }
@@ -8158,7 +9003,7 @@ window.CONFIG = {
         Art.roundRect(ctx, item.x - item.w / 2, item.y - item.h / 2, item.w, item.h, 9); ctx.fill();
         ctx.strokeStyle = sel ? '#ffd36b' : 'rgba(200,180,255,0.25)'; ctx.lineWidth = sel ? 2.2 : 1.2; ctx.stroke();
         if (!item.used) {
-          ctx.save(); ctx.translate(item.x - 46, item.y); ctx.scale(0.38, 0.38);
+          ctx.save(); ctx.translate(item.x - 46, item.y); ctx.scale(0.35, 0.35);
           drawClockGear(ctx, 0, 0, item.size, this.t * 0.6, 'placed', false, false);
           ctx.restore();
           Art.text(ctx, GEAR_SIZES[item.size].label, item.x + 18, item.y, { size: 11, color: '#fff' });
@@ -8170,7 +9015,7 @@ window.CONFIG = {
       // Clockwork Peg Board
       ctx.fillStyle = '#1e163d'; Art.roundRect(ctx, 202, 26, 610, 408, 12); ctx.fill();
       ctx.strokeStyle = '#9a7444'; ctx.lineWidth = 2.5; ctx.stroke();
-      Art.text(ctx, GEAR_STAGES[this.stage].name, 507, 48, { size: 15, color: '#ffe8a8', weight: 800 });
+      Art.text(ctx, this._stageDef(this.stage).name, 507, 46, { size: 15, color: '#ffe8a8', weight: 800 });
 
       // Decorative etched brass circles on board
       ctx.strokeStyle = 'rgba(200,150,78,0.14)'; ctx.lineWidth = 1.5;
@@ -8190,19 +9035,24 @@ window.CONFIG = {
 
       // Render Fixed + Placed Gears
       for (const g of this._allGears()) {
-        const litOut = g.role === 'output' && !this.jammed && Math.abs(g.speed) > 0.01;
-        drawClockGear(ctx, g.x, g.y, g.size, g.angle, g.role, this.jammed && g.dir !== 0, litOut);
-        if (g.role === 'input') Art.text(ctx, 'DẪN ĐỘNG', g.x, g.y + g.r + 16, { size: 10, color: '#9fe8ff', weight: 800 });
-        if (g.role === 'output') Art.text(ctx, litOut ? 'ĐANG QUAY ✓' : 'THIÊN CẦU', g.x, g.y + g.r + 16, { size: 10, color: litOut ? '#9ff0c4' : '#cbb8ff', weight: 800 });
+        const litOut = g.role === 'output' && this._outputOk(g);
+        const wrongDir = g.role === 'output' && !this.jammed && Math.abs(g.speed) > 0.01 && g.reqDir && g.dir !== g.reqDir;
+        drawClockGear(ctx, g.x, g.y, g.size, g.angle, g.role, (this.jammed && g.dir !== 0) || wrongDir, litOut);
+        if (g.role === 'input') Art.text(ctx, 'DẪN ↻', g.x, g.y + g.r + 14, { size: 10, color: '#9fe8ff', weight: 800 });
+        if (g.role === 'output') {
+          const arrow = g.reqDir === 1 ? '↻' : g.reqDir === -1 ? '↺' : '';
+          const lbl = litOut ? `ĐÚNG ${arrow} ✓` : wrongDir ? `NGƯỢC! CẦN ${arrow}` : `CẦN ${arrow}`;
+          Art.text(ctx, lbl, g.x, g.y + g.r + 14, { size: 10, color: litOut ? '#9ff0c4' : wrongDir ? '#ff8fb8' : '#ffd36b', weight: 800 });
+        }
       }
 
       // Sync charge bar
       if (this.winHold > 0) {
-        ctx.fillStyle = '#2d2259'; Art.roundRect(ctx, 635, 38, 150, 12, 6); ctx.fill();
-        ctx.fillStyle = '#9ff0c4'; Art.roundRect(ctx, 635, 38, 150 * this.winHold, 12, 6); ctx.fill();
+        ctx.fillStyle = '#2d2259'; Art.roundRect(ctx, 645, 38, 145, 12, 6); ctx.fill();
+        ctx.fillStyle = '#9ff0c4'; Art.roundRect(ctx, 645, 38, 145 * this.winHold, 12, 6); ctx.fill();
       }
 
-      Art.text(ctx, this.jammed ? 'Bánh răng bị kẹt rồi! Chạm vào một bánh răng đã đặt để gỡ ra nhé.' : 'Kết nối Bánh Răng Dẫn Xanh Ngọc để làm quay mọi Bánh Răng Thiên Cầu Tím nào!', 507, 414, {
+      Art.text(ctx, this.jammed ? 'Bánh răng bị kẹt rồi! Chạm vào một bánh răng đã đặt để gỡ ra nhé.' : 'Truyền chuyển động tới mọi Bánh Răng Thiên Cầu theo đúng chiều ↻ / ↺ nhé!', 507, 418, {
         size: 11, color: this.jammed ? '#ff8fb8' : '#d8cbff',
       });
 
@@ -11874,8 +12724,8 @@ window.CONFIG = {
   function defineWorld4Quests() {
     G.quest.define(4, [
       { id: 'fishing', text: 'Câu 3 chú cá ở Bến Tàu Hoàng Hôn trong Câu Cá Ánh Trăng' },
-      { id: 'decor', text: 'Trang trí căn phòng ấm cúng ở Góc Nhỏ Của Mình (đặt từ 4 món đồ trở lên)' },
-      { id: 'care', text: 'Chăm sóc {companion} ở Tấm Thảm Ven Biển' },
+      { id: 'decor', text: 'Vượt qua 3 màn Ghép 3 Bàn Trà Kỷ Niệm trong Góc Nhỏ Của Mình' },
+      { id: 'care', text: 'Hoàn thành thử thách Tiệc Chiều cùng {companion} ở Tấm Thảm Ven Biển' },
     ]);
   }
 
@@ -12476,8 +13326,7 @@ window.CONFIG = {
         async onInteract(sc) {
           G.audio.sfx('door', { vol: 0.7 });
           await G.scenes.push('w4_decor');
-          const d = ensureDecor();
-          if (G.progress.mg('w4_decor').done || d.items.length >= 4) {
+          if (G.progress.mg('w4_decor').done) {
             G.quest.complete(4, 'decor');
             await checkWorld4Complete(sc);
           }
@@ -14500,6 +15349,97 @@ window.CONFIG = {
     ctx.restore();
   }
 
+  const MATCH_GEMS = [
+    { id: 0, name: 'Vỏ Sò',    col: '#ff9ec7', dark: '#c95788' },
+    { id: 1, name: 'Trà Sữa',  col: '#e6b07e', dark: '#9e683a' },
+    { id: 2, name: 'Đèn Lồng', col: '#ffd36b', dark: '#c48625' },
+    { id: 3, name: 'Sao Biển', col: '#7fe8ff', dark: '#3693b5' },
+    { id: 4, name: 'Bánh Ngọt', col: '#b9a4ff', dark: '#6d57bd' },
+  ];
+
+  const MATCH_STAGES = [
+    {
+      name: 'Màn 1 · Khay Trà Chiều',
+      moves: 18,
+      goals: [{ type: 0, need: 12 }, { type: 1, need: 12 }],
+      locks: [],
+    },
+    {
+      name: 'Màn 2 · Phá Cát Hoàng Hôn',
+      moves: 20,
+      goals: [{ type: 2, need: 15 }, { type: 'sand', need: 6 }],
+      locks: [[2, 2], [2, 4], [3, 3], [4, 2], [4, 4], [3, 1]],
+    },
+    {
+      name: 'Màn 3 · Tiệc Kỷ Niệm Đêm Sao',
+      moves: 22,
+      goals: [{ type: 3, need: 16 }, { type: 4, need: 16 }, { type: 'sand', need: 8 }],
+      locks: [[1, 3], [2, 2], [2, 4], [3, 1], [3, 5], [4, 2], [4, 4], [5, 3]],
+    },
+  ];
+
+  function drawMatchGemIcon(ctx, type, x, y, r, special, t) {
+    const def = MATCH_GEMS[type] || MATCH_GEMS[0];
+    ctx.save();
+    ctx.translate(x, y);
+    if (special === 'star') {
+      Art.glow(ctx, 0, 0, r * 1.5, '#ffd36b', 0.75);
+      Art.starPath(ctx, 0, 0, r * 0.95, r * 0.44, 6, t * 2);
+      const rg = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
+      rg.addColorStop(0, '#ffffff');
+      rg.addColorStop(0.5, '#ffd36b');
+      rg.addColorStop(1, '#ff7aa8');
+      ctx.fillStyle = rg;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (special === 'line') {
+      Art.glow(ctx, 0, 0, r * 1.35, def.col, 0.7);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.94, 0, TAU); ctx.stroke();
+    }
+    if (type === 0) {
+      ctx.fillStyle = def.col;
+      ctx.beginPath(); ctx.arc(0, 3, r * 0.78, Math.PI, 0); ctx.lineTo(r * 0.35, r * 0.65); ctx.lineTo(-r * 0.35, r * 0.65); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = def.dark; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2;
+      for (const dx of [-5, 0, 5]) { ctx.beginPath(); ctx.moveTo(0, r * 0.5); ctx.lineTo(dx, -r * 0.55); ctx.stroke(); }
+    } else if (type === 1) {
+      ctx.fillStyle = def.col;
+      ctx.beginPath(); ctx.moveTo(-r * 0.55, -r * 0.42); ctx.lineTo(r * 0.55, -r * 0.42); ctx.lineTo(r * 0.4, r * 0.68); ctx.lineTo(-r * 0.4, r * 0.68); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = def.dark; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#fff4e0'; ctx.fillRect(-r * 0.62, -r * 0.54, r * 1.24, r * 0.2);
+      ctx.fillStyle = '#ff7aa8'; ctx.fillRect(2, -r * 0.92, 4, r * 0.42);
+      ctx.fillStyle = '#3b241e';
+      for (const [bx, by] of [[-4, 7], [2, 8], [6, 5]]) { ctx.beginPath(); ctx.arc(bx, by, 2.3, 0, TAU); ctx.fill(); }
+    } else if (type === 2) {
+      ctx.fillStyle = def.col;
+      Art.roundRect(ctx, -r * 0.56, -r * 0.62, r * 1.12, r * 1.24, 8); ctx.fill();
+      ctx.strokeStyle = def.dark; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#fff9d6'; ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#7a4b2a'; ctx.fillRect(-r * 0.42, -r * 0.78, r * 0.84, 4); ctx.fillRect(-r * 0.42, r * 0.62, r * 0.84, 4);
+    } else if (type === 3) {
+      Art.starPath(ctx, 0, 0, r * 0.86, r * 0.4, 5, -Math.PI / 2);
+      ctx.fillStyle = def.col; ctx.fill();
+      ctx.strokeStyle = def.dark; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, TAU); ctx.fill();
+    } else {
+      ctx.fillStyle = '#e8c4a0';
+      ctx.beginPath(); ctx.moveTo(-r * 0.54, 0); ctx.lineTo(r * 0.54, 0); ctx.lineTo(r * 0.38, r * 0.68); ctx.lineTo(-r * 0.38, r * 0.68); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = def.col;
+      ctx.beginPath(); ctx.arc(0, -2, r * 0.6, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = def.dark; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = '#ff6f9f'; ctx.beginPath(); ctx.arc(0, -r * 0.62, 3.8, 0, TAU); ctx.fill();
+    }
+    if (special === 'line') {
+      ctx.fillStyle = '#ffffff';
+      Art.starPath(ctx, 0, 0, 6.5, 2.8, 4, t * 3); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   class RoomDecorScene extends G.MinigameScene {
     constructor() {
       super();
@@ -14508,541 +15448,599 @@ window.CONFIG = {
       this.meta = {
         id: 'w4_decor',
         world: 4,
-        title: 'Góc Nhỏ Của Mình',
-        kind: 'Phòng Ấm Cúng',
-        intro: 'Bước vào ngôi nhà nhỏ ven biển của đôi mình nào! Sắp xếp nội thất, đèn ấm, cây xanh và những món đồ yêu thích. Đặt từ 4 món trở lên để góc nhỏ thật ấm cúng nhé.',
+        title: 'Bàn Trà Kỷ Niệm',
+        kind: 'Ghép 3 Chiến Thuật',
+        intro: 'Trong Góc Nhỏ Của Mình có một chiếc Bàn Trà Kỷ Niệm đầy kỷ vật ven biển! Hãy ghép từ 3 món giống nhau để hoàn thành đủ mục tiêu của cả 3 màn trước khi hết lượt nhé!',
         how: [
-          'Chạm vào món đồ ở danh mục bên phải để đặt vào phòng (một số món đặc biệt mở khóa bằng Pha Lê hoặc Câu Cá Ánh Trăng!).',
-          'Kéo đồ vật quanh phòng để sắp xếp; chạm vào món đồ để Lật ↔ hoặc Xóa ✕.',
-          'Chuyển sang thẻ Kiểu để đổi giấy dán tường, sàn gỗ và khung cảnh ngoài cửa sổ nhé!',
+          'Chạm 2 ô kề nhau (hoặc kéo trượt) để đổi chỗ tạo thành hàng/cột từ 3 món giống nhau.',
+          'Ghép 4 tạo Viên Tia Sáng (xóa cả hàng & cột!), Ghép 5 tạo Ngôi Sao Cầu Vồng (đổi với bất kỳ món nào để xóa sạch loại đó!).',
+          'Màn 2 & 3 có các Ô Cát Khóa — hãy ghép ngay cạnh ô cát để phá vỡ lớp cát nhé!',
         ],
-        keys: 'Nhấp & kéo chuột để trang trí',
-        touch: 'Chạm & kéo đồ vật trên màn hình',
+        keys: 'Nhấp hoặc kéo chuột để đổi chỗ 2 ô kề nhau',
+        touch: 'Chạm hoặc vuốt để đổi chỗ 2 ô kề nhau',
         replayable: true,
       };
+      this._retryCount = 0;
+    }
+
+    retry() {
+      this._retryCount = (this._retryCount || 0) + 1;
+      super.retry();
     }
 
     initGame() {
-      this.decor = ensureDecor();
-      this.tab = 0; // 0 Furniture, 1 Plants & Lamps, 2 Cozy Things, 3 Room Style
-      this.selectedUid = null;
-      this.dragging = null; // { item, ox, oy, moved }
-      this._checkAchieve();
+      const plays = (G.progress && G.progress.mg && G.progress.mg(this.meta.id).plays) || 0;
+      this._rng = U.rng(4400 + plays * 887 + (this._retryCount || 0) * 193);
+      this.N = 7;
+      this.cs = 54;
+      this.ox = 72;
+      this.oy = 46;
+      this.score = 0;
+      this.stage = 0;
+      this._loadStage(0);
     }
 
-    _checkAchieve() {
-      if (this.decor.items.length >= 8) G.achieve('decorator');
-      if (this.decor.items.length >= 4) G.quest.complete(4, 'decor');
+    _loadStage(idx) {
+      this.stage = idx;
+      const def = MATCH_STAGES[idx];
+      this.moves = def.moves;
+      this.goals = def.goals.map((g) => ({ type: g.type, need: g.need, got: 0 }));
+      this.selected = null;
+      this.dragStart = null;
+      this.swapAnim = null;  // { r1, c1, r2, c2, t, dur, revert, valid, starTarget }
+      this.matchAnim = null; // { t, dur: 0.7, toClear, sandHit, spawnSpecial }
+      this.fallAnim = null;  // { t, dur }
+      this.combo = 0;
+      this.stageClear = false;
+
+      this.grid = Array.from({ length: this.N }, () => Array(this.N).fill(null));
+      for (let r = 0; r < this.N; r++) {
+        for (let c = 0; c < this.N; c++) {
+          let t;
+          do {
+            t = this._rng.int(0, MATCH_GEMS.length - 1);
+          } while (
+            (c >= 2 && this.grid[r][c - 1].type === t && this.grid[r][c - 2].type === t) ||
+            (r >= 2 && this.grid[r - 1][c].type === t && this.grid[r - 2][c].type === t)
+          );
+          this.grid[r][c] = { type: t, special: null, sand: false, pop: 0, offY: 0, startOffY: 0 };
+        }
+      }
+      for (const [lr, lc] of def.locks) {
+        if (this.grid[lr] && this.grid[lr][lc]) this.grid[lr][lc].sand = true;
+      }
+      this._ensureMoveExists();
     }
+
+    _board() { return G.fitBox(840, 460, 10, 44, 10); }
+
+    _isBusy() { return !!(this.swapAnim || this.matchAnim || this.fallAnim || this.stageClear); }
 
     hudText() {
-      return `Đã đặt: <b>${this.decor.items.length}</b>${this.decor.items.length >= 4 ? ' ✓' : '/4'} · Pha lê: <b>${G.inv.crystals}</b>`;
+      return `Màn <b>${this.stage + 1}/${MATCH_STAGES.length}</b> · Lượt còn: <b>${this.moves}</b> · Điểm: <b>${this.score}</b>`;
     }
 
-    _roomBoundsFor(def) {
-      if (def.layer === 'wall') return { x1: 68, x2: 562, y1: 86, y2: 236 };
-      if (def.layer === 'rug') return { x1: 95, x2: 535, y1: 315, y2: 425 };
-      return { x1: 62, x2: 568, y1: 255, y2: 444 };
+    _goalsDone() { return this.goals.every((g) => g.got >= g.need); }
+
+    _findMatches() {
+      const N = this.N;
+      const marked = Array.from({ length: N }, () => Array(N).fill(false));
+      const runs = [];
+      for (let r = 0; r < N; r++) {
+        let c = 0;
+        while (c < N) {
+          const cell = this.grid[r][c];
+          if (!cell || cell.sand) { c++; continue; }
+          let k = c + 1;
+          while (k < N && this.grid[r][k] && !this.grid[r][k].sand && this.grid[r][k].type === cell.type) k++;
+          if (k - c >= 3) {
+            const pts = [];
+            for (let x = c; x < k; x++) { marked[r][x] = true; pts.push([r, x]); }
+            runs.push({ pts, type: cell.type, len: k - c });
+          }
+          c = k;
+        }
+      }
+      for (let c = 0; c < N; c++) {
+        let r = 0;
+        while (r < N) {
+          const cell = this.grid[r][c];
+          if (!cell || cell.sand) { r++; continue; }
+          let k = r + 1;
+          while (k < N && this.grid[k][c] && !this.grid[k][c].sand && this.grid[k][c].type === cell.type) k++;
+          if (k - r >= 3) {
+            const pts = [];
+            for (let y = r; y < k; y++) { marked[y][c] = true; pts.push([y, c]); }
+            runs.push({ pts, type: cell.type, len: k - r });
+          }
+          r = k;
+        }
+      }
+      return { marked, runs };
     }
 
-    _actionPillRects(it) {
-      const def = DECOR_MAP[it.id] || { h: 40 };
-      const py = it.y > 125 ? it.y - def.h - 24 : it.y + 18;
-      const cx = U.clamp(it.x, 95, 535);
-      return {
-        flip: { x: cx - 58, y: py, w: 54, h: 22 },
-        del:  { x: cx + 4,  y: py, w: 54, h: 22 },
+    _hasValidMove() {
+      const N = this.N;
+      const testSwap = (r1, c1, r2, c2) => {
+        const a = this.grid[r1][c1], b = this.grid[r2][c2];
+        if (!a || !b || a.sand || b.sand) return false;
+        if (a.special === 'star' || b.special === 'star') return true;
+        this.grid[r1][c1] = b; this.grid[r2][c2] = a;
+        const ok = this._findMatches().runs.length > 0;
+        this.grid[r1][c1] = a; this.grid[r2][c2] = b;
+        return ok;
+      };
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (c + 1 < N && testSwap(r, c, r, c + 1)) return true;
+          if (r + 1 < N && testSwap(r, c, r + 1, c)) return true;
+        }
+      }
+      return false;
+    }
+
+    _ensureMoveExists() {
+      let guard = 0;
+      while (!this._hasValidMove() && guard < 15) {
+        guard++;
+        for (let r = 0; r < this.N; r++) {
+          for (let c = 0; c < this.N; c++) {
+            const cell = this.grid[r][c];
+            if (cell && !cell.sand && !cell.special) cell.type = this._rng.int(0, MATCH_GEMS.length - 1);
+          }
+        }
+      }
+    }
+
+    _collectCell(r, c, box) {
+      const cell = this.grid[r][c];
+      if (!cell) return;
+      const cx = this.ox + c * this.cs + this.cs / 2;
+      const cy = this.oy + r * this.cs + this.cs / 2;
+      const vp = box.toView(cx, cy);
+      if (cell.sand) {
+        cell.sand = false;
+        const sg = this.goals.find((g) => g.type === 'sand');
+        if (sg) sg.got = Math.min(sg.need, sg.got + 1);
+        this.score += 35;
+        G.FX.burst(this.ps, vp.x, vp.y, ['#f5d5a4', '#ffd36b'], 10);
+        return;
+      }
+      const g = this.goals.find((x) => x.type === cell.type);
+      if (g) g.got = Math.min(g.need, g.got + 1);
+      this.score += 15 * Math.max(1, this.combo);
+      G.FX.sparkle(this.ps, vp.x, vp.y, MATCH_GEMS[cell.type].col, 6, 12);
+      this.grid[r][c] = null;
+    }
+
+    _beginMatchCheck(pivot) {
+      const { marked, runs } = this._findMatches();
+      if (!runs.length) {
+        this._ensureMoveExists();
+        if (this._goalsDone()) {
+          this.stageClear = true;
+          G.audio.sfx('success');
+          this.after(0.75, () => {
+            if (this.stage < MATCH_STAGES.length - 1) {
+              this._loadStage(this.stage + 1);
+            } else {
+              G.quest.complete(4, 'decor');
+              G.achieve('decorator');
+              this.finish({
+                win: true,
+                score: this.score + this.moves * 40,
+                title: 'Hoàn Thành Bàn Trà Kỷ Niệm!',
+                text: 'Cả 3 màn Ghép 3 chiến thuật trong Góc Nhỏ Của Mình đều đã được chinh phục xuất sắc!',
+                firstRewards: [{ type: 'crystals', n: 18 }],
+                replayRewards: [],
+              });
+            }
+          });
+        } else if (this.moves <= 0) {
+          this.stageClear = true;
+          this.after(0.45, () => {
+            this.finish({
+              win: false,
+              score: this.score,
+              title: 'Hết Lượt Đi Mất Rồi!',
+              text: 'Hãy ưu tiên ghép 4 hoặc 5 để tạo Viên Tia Sáng & Ngôi Sao Cầu Vồng, và ghép sát các ô cát khóa nhé!',
+            });
+          });
+        }
+        return;
+      }
+
+      this.combo++;
+      G.audio.sfx('sparkle', { pitch: Math.min(1.5, 0.95 + this.combo * 0.1), gap: 0.04 });
+
+      const spawnSpecial = [];
+      for (const run of runs) {
+        if (run.len >= 4) {
+          let target = run.pts[Math.floor(run.pts.length / 2)];
+          if (pivot && run.pts.some(([pr, pc]) => pr === pivot[0] && pc === pivot[1])) target = pivot;
+          spawnSpecial.push({ r: target[0], c: target[1], type: run.type, special: run.len >= 5 ? 'star' : 'line' });
+        }
+      }
+
+      const toClear = Array.from({ length: this.N }, () => Array(this.N).fill(false));
+      const sandHit = new Set();
+      for (let r = 0; r < this.N; r++) {
+        for (let c = 0; c < this.N; c++) {
+          if (!marked[r][c]) continue;
+          toClear[r][c] = true;
+          const cell = this.grid[r][c];
+          if (cell && cell.special === 'line') {
+            for (let k = 0; k < this.N; k++) { toClear[r][k] = true; toClear[k][c] = true; }
+          }
+          for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < this.N && nc >= 0 && nc < this.N && this.grid[nr][nc] && this.grid[nr][nc].sand) {
+              sandHit.add(nr + ',' + nc);
+            }
+          }
+        }
+      }
+      // Highlight & gently shake for 0.7s before popping and applying gravity!
+      this.matchAnim = { t: 0, dur: 0.7, toClear, sandHit, spawnSpecial };
+    }
+
+    _executeMatchClear() {
+      const m = this.matchAnim;
+      this.matchAnim = null;
+      if (!m) return;
+      const box = this._board();
+      G.audio.sfx('crystal', { pitch: Math.min(1.6, 0.95 + this.combo * 0.12), gap: 0.03 });
+
+      for (let r = 0; r < this.N; r++) {
+        for (let c = 0; c < this.N; c++) {
+          if (m.toClear[r][c]) this._collectCell(r, c, box);
+        }
+      }
+      for (const key of m.sandHit) {
+        const [sr, sc] = key.split(',').map(Number);
+        if (this.grid[sr][sc] && this.grid[sr][sc].sand) this._collectCell(sr, sc, box);
+      }
+      for (const sp of m.spawnSpecial) {
+        this.grid[sp.r][sp.c] = { type: sp.type, special: sp.special, sand: false, pop: 1, offY: 0, startOffY: 0 };
+      }
+
+      // Gravity with smooth vertical drop offsets!
+      let anyDrop = false;
+      for (let c = 0; c < this.N; c++) {
+        let write = this.N - 1;
+        for (let r = this.N - 1; r >= 0; r--) {
+          if (this.grid[r][c]) {
+            const cell = this.grid[r][c];
+            if (write !== r) {
+              const distY = (r - write) * this.cs; // negative pixel offset above destination
+              cell.startOffY = distY;
+              cell.offY = distY;
+              this.grid[write][c] = cell;
+              this.grid[r][c] = null;
+              anyDrop = true;
+            } else {
+              cell.startOffY = 0;
+              cell.offY = 0;
+            }
+            write--;
+          }
+        }
+        const emptyCount = write + 1;
+        let step = 0;
+        while (write >= 0) {
+          step++;
+          const dropY = -(emptyCount + 0.35) * this.cs;
+          this.grid[write][c] = {
+            type: this._rng.int(0, MATCH_GEMS.length - 1),
+            special: null, sand: false, pop: 0,
+            startOffY: dropY, offY: dropY,
+          };
+          anyDrop = true;
+          write--;
+        }
+      }
+      if (anyDrop) {
+        this.fallAnim = { t: 0, dur: 0.28 };
+      } else {
+        this._beginMatchCheck(null);
+      }
+    }
+
+    _trySwap(r1, c1, r2, c2) {
+      if (this._isBusy() || this.moves <= 0) return;
+      if (Math.abs(r1 - r2) + Math.abs(c1 - c2) !== 1) return;
+      const a = this.grid[r1][c1], b = this.grid[r2][c2];
+      if (!a || !b || a.sand || b.sand) { G.audio.sfx('error'); return; }
+
+      this.selected = null;
+      this.combo = 0;
+
+      // Test whether swap is valid (Rainbow Star or creates 3+ match)
+      let isStar = false, starTarget = -1, valid = false;
+      if (a.special === 'star' || b.special === 'star') {
+        isStar = true;
+        starTarget = a.special === 'star' ? b.type : a.type;
+        valid = true;
+      } else {
+        this.grid[r1][c1] = b; this.grid[r2][c2] = a;
+        valid = this._findMatches().runs.length > 0;
+        this.grid[r1][c1] = a; this.grid[r2][c2] = b;
+      }
+
+      G.audio.sfx('whoosh', { pitch: 1.35, vol: 0.5 });
+      this.swapAnim = {
+        r1, c1, r2, c2,
+        t: 0, dur: 0.18,
+        revert: false,
+        valid, isStar, starTarget,
       };
     }
 
-    _hitTestRoomItem(px, py) {
-      // Test in reverse render order so topmost item is picked first
-      const sorted = this._sortedItems();
-      for (let i = sorted.length - 1; i >= 0; i--) {
-        const it = sorted[i];
-        const def = DECOR_MAP[it.id] || { w: 44, h: 44, layer: 'floor' };
-        const cy = def.layer === 'rug' || def.layer === 'wall' ? it.y : it.y - def.h * 0.45;
-        const hw = def.w * 0.55 + 6, hh = def.h * 0.55 + 6;
-        if (Math.abs(px - it.x) <= hw && Math.abs(py - cy) <= hh) return it;
-      }
+    _cellAt(lx, ly) {
+      const c = Math.floor((lx - this.ox) / this.cs);
+      const r = Math.floor((ly - this.oy) / this.cs);
+      if (r >= 0 && r < this.N && c >= 0 && c < this.N) return { r, c };
       return null;
     }
 
-    _sortedItems() {
-      const layerRank = { rug: 0, wall: 1, floor: 2 };
-      return this.decor.items.slice().sort((a, b) => {
-        const da = DECOR_MAP[a.id] || {}, db = DECOR_MAP[b.id] || {};
-        const la = layerRank[da.layer || 'floor'], lb = layerRank[db.layer || 'floor'];
-        if (la !== lb) return la - lb;
-        return (a.y + (da.sortBias || 0)) - (b.y + (db.sortBias || 0));
-      });
-    }
-
-    _spawnCatalogItem(def) {
-      const d = this.decor;
-      const unlocked = d.unlocked.includes(def.id) || def.cost === 0;
-      if (!unlocked) {
-        if (!G.inv.spend('crystals', def.cost)) {
-          G.audio.sfx('error');
-          G.ui.toast(`Cần ${def.cost} Pha lê để mở khóa ${itemLabel(def)} nhé!`, { time: 2000 });
-          return;
-        }
-        d.unlocked.push(def.id);
-        G.audio.sfx('unlock');
-      }
-      if (d.items.length >= 26) {
-        G.ui.toast('Phòng mình ấm cúng đầy ắp rồi! Bỏ bớt một món nếu muốn đặt thêm nhé.', { time: 2200 });
-        return;
-      }
-      const b = this._roomBoundsFor(def);
-      const nx = U.clamp(315 + U.rand(-75, 75), b.x1, b.x2);
-      const ny = def.layer === 'wall' ? U.rand(125, 195) : def.layer === 'rug' ? 365 : U.rand(305, 405);
-      const inst = { uid: d.nextUid++, id: def.id, x: Math.round(nx), y: Math.round(ny), flip: false };
-      d.items.push(inst);
-      this.selectedUid = inst.uid;
-      G.audio.sfx('place');
-      const box = G.fitBox(880, 480, 8, 44, 8);
-      const vp = box.toView(inst.x, inst.y - 16);
-      G.FX.sparkle(this.ps, vp.x, vp.y, '#ffd36b', 8, 18);
-      this._checkAchieve();
-      G.save.schedule();
-    }
-
     onPointerDown(vx, vy) {
-      if (this.phase !== 'play') return;
-      const box = G.fitBox(880, 480, 8, 44, 8);
-      const p = box.toLocal(vx, vy);
-
-      // 1. Check Right Panel UI (x: 628..872)
-      if (p.x >= 626) {
-        this._handleCatalogTap(p.x, p.y);
-        return;
-      }
-
-      // 2. Check Selected Item Action Pills (Flip / Remove)
-      const sel = this.decor.items.find((x) => x.uid === this.selectedUid);
-      if (sel) {
-        const pills = this._actionPillRects(sel);
-        if (U.pointInRect(p.x, p.y, pills.flip)) {
-          sel.flip = !sel.flip;
-          G.audio.sfx('pop', { pitch: 1.15 });
-          G.save.schedule();
-          return;
+      if (this.phase !== 'play' || this._isBusy()) return;
+      const p = this._board().toLocal(vx, vy);
+      const cell = this._cellAt(p.x, p.y);
+      if (!cell) { this.selected = null; return; }
+      const item = this.grid[cell.r][cell.c];
+      if (!item || item.sand) { G.audio.sfx('error'); return; }
+      this.dragStart = { r: cell.r, c: cell.c, x: p.x, y: p.y };
+      if (this.selected) {
+        if (this.selected.r === cell.r && this.selected.c === cell.c) {
+          this.selected = null;
+        } else if (Math.abs(this.selected.r - cell.r) + Math.abs(this.selected.c - cell.c) === 1) {
+          this._trySwap(this.selected.r, this.selected.c, cell.r, cell.c);
+          this.dragStart = null;
+        } else {
+          this.selected = cell;
+          G.audio.sfx('click');
         }
-        if (U.pointInRect(p.x, p.y, pills.del)) {
-          const idx = this.decor.items.indexOf(sel);
-          if (idx >= 0) this.decor.items.splice(idx, 1);
-          this.selectedUid = null;
-          G.audio.sfx('click', { pitch: 0.8 });
-          G.save.schedule();
-          return;
-        }
-      }
-
-      // 3. Hit-test Room Items for Selection & Dragging
-      const hit = this._hitTestRoomItem(p.x, p.y);
-      if (hit) {
-        this.selectedUid = hit.uid;
-        this.dragging = { item: hit, ox: hit.x - p.x, oy: hit.y - p.y };
-        G.audio.sfx('click', { pitch: 1.1 });
       } else {
-        this.selectedUid = null;
+        this.selected = cell;
+        G.audio.sfx('click');
       }
     }
 
     onPointerMove(vx, vy) {
-      if (!this.dragging || this.phase !== 'play') return;
-      const box = G.fitBox(880, 480, 8, 44, 8);
-      const p = box.toLocal(vx, vy);
-      const it = this.dragging.item;
-      const def = DECOR_MAP[it.id] || { layer: 'floor' };
-      const b = this._roomBoundsFor(def);
-      it.x = Math.round(U.clamp(p.x + this.dragging.ox, b.x1, b.x2));
-      it.y = Math.round(U.clamp(p.y + this.dragging.oy, b.y1, b.y2));
-    }
-
-    onPointerUp() {
-      if (this.dragging) {
-        G.audio.sfx('place', { vol: 0.7, pitch: 1.1 });
-        this.dragging = null;
-        G.save.schedule();
+      if (this.phase !== 'play' || !this.dragStart || this._isBusy()) return;
+      const p = this._board().toLocal(vx, vy);
+      const dx = p.x - this.dragStart.x, dy = p.y - this.dragStart.y;
+      if (Math.hypot(dx, dy) > 20) {
+        const dr = Math.abs(dy) > Math.abs(dx) ? (dy > 0 ? 1 : -1) : 0;
+        const dc = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : -1) : 0;
+        const nr = this.dragStart.r + dr, nc = this.dragStart.c + dc;
+        const sr = this.dragStart.r, sc = this.dragStart.c;
+        this.dragStart = null;
+        if (nr >= 0 && nr < this.N && nc >= 0 && nc < this.N) this._trySwap(sr, sc, nr, nc);
       }
     }
 
-    _handleCatalogTap(px, py) {
-      // Category Tabs (y: 52..82)
-      const tabW = 58;
-      for (let i = 0; i < 4; i++) {
-        const tx = 634 + i * (tabW + 2);
-        if (U.pointInRect(px, py, { x: tx, y: 50, w: tabW, h: 30 })) {
-          this.tab = i;
-          G.audio.sfx('page');
-          return;
+    onPointerUp() { this.dragStart = null; }
+
+    playUpdate(dt) {
+      for (let r = 0; r < this.N; r++) {
+        for (let c = 0; c < this.N; c++) {
+          const cell = this.grid[r][c];
+          if (cell && cell.pop > 0) cell.pop = Math.max(0, cell.pop - dt * 3.5);
         }
       }
 
-      // Save & Finish Button (bottom of right panel: x: 638..862, y: 422..460)
-      if (U.pointInRect(px, py, { x: 638, y: 422, w: 224, h: 38 })) {
-        const ready = this.decor.items.length >= 4 || G.quest.isDone(4, 'decor');
-        if (!ready) {
-          G.audio.sfx('error');
-          G.ui.toast(`Hãy đặt ít nhất 4 món đồ để hoàn thiện căn phòng ấm cúng nhé! (${this.decor.items.length}/4)`, { time: 2300 });
-          return;
-        }
-        G.save.write();
-        G.quest.complete(4, 'decor');
-        this._checkAchieve();
-        this.finish({
-          win: true,
-          score: this.decor.items.length * 25,
-          title: 'Góc Nhỏ Ấm Áp Của Riêng Mình!',
-          text: `Căn phòng ven biển thật ấm áp và dễ thương với ${this.decor.items.length} món đồ do chính tay bạn bày biện.`,
-          firstRewards: [{ type: 'crystals', n: 16 }],
-          replayRewards: [{ type: 'crystals', n: 4 }],
-        });
-        return;
-      }
-
-      // Tab 3: Room Style Swatches
-      if (this.tab === 3) {
-        // Wallpaper swatches (5)
-        for (let i = 0; i < WALL_PALETTES.length; i++) {
-          const r = { x: 642 + i * 44, y: 120, w: 38, h: 36 };
-          if (U.pointInRect(px, py, r)) {
-            this.decor.wall = i; G.audio.sfx('pop'); G.save.schedule(); return;
-          }
-        }
-        // Flooring swatches (4)
-        for (let i = 0; i < FLOOR_STYLES.length; i++) {
-          const r = { x: 642 + i * 55, y: 214, w: 48, h: 36 };
-          if (U.pointInRect(px, py, r)) {
-            this.decor.floor = i; G.audio.sfx('pop'); G.save.schedule(); return;
-          }
-        }
-        // Window View buttons (4)
-        for (let i = 0; i < WINDOW_VIEWS.length; i++) {
-          const col = i % 2, row = Math.floor(i / 2);
-          const r = { x: 642 + col * 112, y: 306 + row * 44, w: 104, h: 36 };
-          if (U.pointInRect(px, py, r)) {
-            this.decor.windowView = i; G.audio.sfx('magic', { vol: 0.6 }); G.save.schedule(); return;
+      // 1. Smooth Swap Slide Animation
+      if (this.swapAnim) {
+        const sw = this.swapAnim;
+        sw.t += dt;
+        if (sw.t >= sw.dur) {
+          if (!sw.valid) {
+            if (!sw.revert) {
+              sw.revert = true;
+              sw.t = 0;
+              sw.dur = 0.16;
+              G.audio.sfx('error');
+            } else {
+              this.swapAnim = null;
+            }
+          } else {
+            const { r1, c1, r2, c2, isStar, starTarget } = sw;
+            this.swapAnim = null;
+            const tmp = this.grid[r1][c1];
+            this.grid[r1][c1] = this.grid[r2][c2];
+            this.grid[r2][c2] = tmp;
+            this.moves--;
+            if (isStar) {
+              this.combo = 1;
+              G.audio.sfx('magic', { pitch: 1.35 });
+              const toClear = Array.from({ length: this.N }, () => Array(this.N).fill(false));
+              toClear[r1][c1] = true;
+              toClear[r2][c2] = true;
+              for (let r = 0; r < this.N; r++) {
+                for (let c = 0; c < this.N; c++) {
+                  const cell = this.grid[r][c];
+                  if (cell && !cell.sand && cell.type === starTarget) toClear[r][c] = true;
+                }
+              }
+              this.matchAnim = { t: 0, dur: 0.7, toClear, sandHit: new Set(), spawnSpecial: [] };
+            } else {
+              this._beginMatchCheck([r2, c2]);
+            }
           }
         }
         return;
       }
 
-      // Tabs 0..2: 2-column x 3-row Catalog Cards
-      const list = DECOR_CATALOG.filter((d) => d.tab === this.tab);
-      list.forEach((def, idx) => {
-        const col = idx % 2, row = Math.floor(idx / 2);
-        const r = { x: 638 + col * 114, y: 92 + row * 106, w: 108, h: 98 };
-        if (U.pointInRect(px, py, r)) {
-          this._spawnCatalogItem(def);
+      // 2. 0.7s Highlight & Gentle Shake Before Clearing
+      if (this.matchAnim) {
+        this.matchAnim.t += dt;
+        if (this.matchAnim.t >= this.matchAnim.dur) {
+          this._executeMatchClear();
         }
-      });
-    }
+        return;
+      }
 
-    _drawWindowScene(ctx, x, y, w, h, viewIdx, t) {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-
-      if (viewIdx === 0) {
-        // Sunset Ocean
-        const g = ctx.createLinearGradient(0, y, 0, y + h);
-        g.addColorStop(0, '#6a4c9c'); g.addColorStop(0.55, '#ff9e8a'); g.addColorStop(1, '#ffe09e');
-        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#fff5c8';
-        ctx.beginPath(); ctx.arc(x + w * 0.5, y + h * 0.56, 18, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#4794b8';
-        ctx.fillRect(x, y + h * 0.62, w, h * 0.38);
-        ctx.strokeStyle = 'rgba(255,250,230,0.7)'; ctx.lineWidth = 1.6;
-        for (let i = 0; i < 3; i++) {
-          const wy = y + h * 0.68 + i * 11;
-          ctx.beginPath();
-          ctx.moveTo(x + 10 + Math.sin(t * 2 + i) * 6, wy);
-          ctx.lineTo(x + w - 10 + Math.sin(t * 2 + i) * 6, wy);
-          ctx.stroke();
+      // 3. Smooth Gravity Fall Animation
+      if (this.fallAnim) {
+        this.fallAnim.t += dt;
+        const u = Math.min(1, this.fallAnim.t / this.fallAnim.dur);
+        const ease = G.Ease.outBounce ? G.Ease.outCubic(u) : (1 - Math.pow(1 - u, 3));
+        for (let r = 0; r < this.N; r++) {
+          for (let c = 0; c < this.N; c++) {
+            const cell = this.grid[r][c];
+            if (cell && cell.startOffY) cell.offY = cell.startOffY * (1 - ease);
+          }
         }
-      } else if (viewIdx === 1) {
-        // Starry Night
-        const g = ctx.createLinearGradient(0, y, 0, y + h);
-        g.addColorStop(0, '#141038'); g.addColorStop(1, '#372b75');
-        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#fff6cf';
-        ctx.beginPath(); ctx.arc(x + w * 0.72, y + 32, 14, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#1f184d';
-        ctx.beginPath(); ctx.arc(x + w * 0.72 + 5, y + 29, 12, 0, TAU); ctx.fill();
-        for (let s = 0; s < 16; s++) {
-          const sx = x + ((s * 37) % (w - 12)) + 6;
-          const sy = y + ((s * 23) % (h - 14)) + 7;
-          ctx.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(t * 2.5 + s));
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(sx, sy, 2, 2);
-        }
-        ctx.globalAlpha = 1;
-      } else if (viewIdx === 2) {
-        // Cozy Rain
-        const g = ctx.createLinearGradient(0, y, 0, y + h);
-        g.addColorStop(0, '#3a4b6e'); g.addColorStop(1, '#6882a6');
-        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = 'rgba(205,235,255,0.65)'; ctx.lineWidth = 1.3;
-        for (let r = 0; r < 18; r++) {
-          const rx = x + ((r * 29 + t * 40) % (w + 20)) - 10;
-          const ry = y + ((r * 31 + t * 140) % (h + 20)) - 10;
-          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 10); ctx.stroke();
-        }
-      } else {
-        // Blossom Breeze
-        const g = ctx.createLinearGradient(0, y, 0, y + h);
-        g.addColorStop(0, '#9fd8ff'); g.addColorStop(1, '#ffe6f0');
-        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#75c48b';
-        ctx.beginPath(); ctx.ellipse(x + w / 2, y + h + 6, w * 0.7, 26, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#ff9ec7';
-        for (let p = 0; p < 12; p++) {
-          const px = x + ((p * 33 + t * 26) % (w + 16)) - 8;
-          const py = y + ((p * 27 + t * 22 + Math.sin(t * 2 + p) * 8) % (h + 12)) - 6;
-          ctx.beginPath(); ctx.ellipse(px, py, 3.5, 2, t + p, 0, TAU); ctx.fill();
+        if (u >= 1) {
+          for (let r = 0; r < this.N; r++) {
+            for (let c = 0; c < this.N; c++) {
+              const cell = this.grid[r][c];
+              if (cell) { cell.offY = 0; cell.startOffY = 0; }
+            }
+          }
+          this.fallAnim = null;
+          this._beginMatchCheck(null);
         }
       }
-      ctx.restore();
     }
 
     playRender(ctx) {
       const t = this.t;
-      const d = this.decor;
-      Art.sky(ctx, G.view.w, G.view.h, ['#1d1542', '#2e2262', '#473482']);
-
-      const box = G.fitBox(880, 480, 8, 44, 8);
+      G.resetTransform(ctx);
+      Art.sky(ctx, G.view.w, G.view.h, ['#1e1640', '#382560', '#613c6b']);
+      Art.vignette(ctx, G.view.w, G.view.h, 0.45);
+      const b = this._board();
       ctx.save();
-      box.apply(ctx);
+      b.apply(ctx);
 
-      // --- Left/Center: Cozy Room Interior (12..618 x 12..468) ---
+      ctx.fillStyle = '#241a46'; Art.roundRect(ctx, 16, 14, 808, 432, 18); ctx.fill();
+      ctx.strokeStyle = '#e0a96d'; ctx.lineWidth = 3; ctx.stroke();
+
+      const bw = this.N * this.cs;
+      ctx.fillStyle = '#181133'; Art.roundRect(ctx, this.ox - 8, this.oy - 8, bw + 16, bw + 16, 14); ctx.fill();
+      ctx.strokeStyle = '#7c65b8'; ctx.lineWidth = 2; ctx.stroke();
+
+      // Clip gems cleanly inside board during gravity drop
       ctx.save();
-      Art.roundRect(ctx, 12, 12, 606, 456, 18);
+      Art.roundRect(ctx, this.ox - 4, this.oy - 4, bw + 8, bw + 8, 10);
       ctx.clip();
 
-      const wp = WALL_PALETTES[d.wall] || WALL_PALETTES[0];
-      const fl = FLOOR_STYLES[d.floor] || FLOOR_STYLES[0];
-
-      // Back Wall (y: 12..276)
-      const wg = ctx.createLinearGradient(0, 12, 0, 276);
-      wg.addColorStop(0, wp.top); wg.addColorStop(1, wp.bot);
-      ctx.fillStyle = wg;
-      ctx.fillRect(12, 12, 606, 264);
-
-      // Wallpaper subtle stripes or starry pattern
-      ctx.fillStyle = wp.stripe;
-      if (wp.stars) {
-        for (let i = 0; i < 28; i++) {
-          const sx = 28 + ((i * 67) % 570), sy = 26 + ((i * 43) % 190);
-          Art.starPath(ctx, sx, sy, 3, 1.3, 4); ctx.fill();
+      // Draw board tiles background first
+      for (let r = 0; r < this.N; r++) {
+        for (let c = 0; c < this.N; c++) {
+          const x = this.ox + c * this.cs, y = this.oy + r * this.cs;
+          const isSel = this.selected && this.selected.r === r && this.selected.c === c;
+          const isMatch = this.matchAnim && (this.matchAnim.toClear[r][c] || this.matchAnim.sandHit.has(r + ',' + c));
+          ctx.fillStyle = isMatch ? 'rgba(255, 211, 107, 0.34)' : ((r + c) % 2 === 0 ? '#271d52' : '#2e225e');
+          Art.roundRect(ctx, x + 2, y + 2, this.cs - 4, this.cs - 4, 8); ctx.fill();
+          if (isMatch) {
+            const pulse = 0.65 + 0.35 * Math.sin(this.matchAnim.t * 28);
+            ctx.strokeStyle = U.rgba('#fff6c2', pulse);
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+          } else if (isSel) {
+            ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2.6; ctx.stroke();
+          }
         }
-      } else {
-        for (let x = 24; x < 618; x += 28) ctx.fillRect(x, 12, 8, 220);
       }
 
-      // Wainscoting lower wall panel
-      ctx.fillStyle = wp.wainscot;
-      ctx.fillRect(12, 224, 606, 52);
-      ctx.fillStyle = 'rgba(90,60,110,0.18)';
-      ctx.fillRect(12, 222, 606, 4);
+      // Draw gems with swap slide, gravity offY, and 0.7s highlight+shake!
+      const sw = this.swapAnim;
+      let swProg = 0;
+      if (sw) {
+        const u = Math.min(1, sw.t / sw.dur);
+        const eased = G.Ease.inOutSine(u);
+        swProg = sw.revert ? (1 - eased) : eased;
+      }
 
-      // Floor (y: 276..468)
-      ctx.fillStyle = fl.c1;
-      ctx.fillRect(12, 276, 606, 192);
-      if (fl.checker) {
-        for (let ry = 276, r = 0; ry < 468; ry += 28, r++) {
-          for (let rx = 12, c = 0; rx < 618; rx += 42, c++) {
-            if ((r + c) % 2 === 1) {
-              ctx.fillStyle = fl.c2;
-              ctx.fillRect(rx, ry, 42, 28);
+      for (let r = 0; r < this.N; r++) {
+        for (let c = 0; c < this.N; c++) {
+          const cell = this.grid[r][c];
+          if (!cell) continue;
+          let gx = this.ox + c * this.cs + this.cs / 2;
+          let gy = this.oy + r * this.cs + this.cs / 2 + (cell.offY || 0);
+
+          if (sw) {
+            if (r === sw.r1 && c === sw.c1) {
+              gx += (sw.c2 - sw.c1) * this.cs * swProg;
+              gy += (sw.r2 - sw.r1) * this.cs * swProg;
+            } else if (r === sw.r2 && c === sw.c2) {
+              gx += (sw.c1 - sw.c2) * this.cs * swProg;
+              gy += (sw.r1 - sw.r2) * this.cs * swProg;
             }
           }
-        }
-      } else {
-        ctx.strokeStyle = fl.line;
-        ctx.lineWidth = 1.2;
-        for (let ry = 276, r = 0; ry < 468; ry += 22, r++) {
-          ctx.fillStyle = r % 2 === 0 ? fl.c1 : fl.c2;
-          ctx.fillRect(12, ry, 606, 22);
-          ctx.beginPath(); ctx.moveTo(12, ry); ctx.lineTo(618, ry); ctx.stroke();
-        }
-      }
 
-      // Big Cozy Panoramic Window (x: 235..395, y: 68..198)
-      this._drawWindowScene(ctx, 240, 72, 150, 120, d.windowView || 0, t);
-      // Window muntin bars & wood frame
-      ctx.strokeStyle = '#fff5ea';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(240, 72, 150, 120);
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(315, 72); ctx.lineTo(315, 192);
-      ctx.moveTo(240, 132); ctx.lineTo(390, 132);
-      ctx.stroke();
-      // Window sill
-      ctx.fillStyle = '#e8d2bc';
-      Art.roundRect(ctx, 230, 190, 170, 9, 4); ctx.fill();
-      // Soft draped curtains
-      ctx.fillStyle = 'rgba(255,240,246,0.88)';
-      for (const side of [-1, 1]) {
-        const cx = side < 0 ? 242 : 388;
-        ctx.beginPath();
-        ctx.moveTo(cx - side * 10, 68);
-        ctx.quadraticCurveTo(cx + side * 14, 128, cx - side * 6, 196);
-        ctx.lineTo(cx - side * 16, 196);
-        ctx.lineTo(cx - side * 16, 68);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // Soft window sunbeam on floor
-      Art.lightRays(ctx, 315, 188, 175, t, '#fff4cf', 4, 0.5, 0.09);
+          const isSel = this.selected && this.selected.r === r && this.selected.c === c;
+          const isMatch = this.matchAnim && (this.matchAnim.toClear[r][c] || this.matchAnim.sandHit.has(r + ',' + c));
+          let sc = 1 + cell.pop * 0.22 + (isSel ? 0.08 * Math.sin(t * 8) : 0);
+          let alpha = 1;
 
-      // Depth-sorted Placed Items
-      const sorted = this._sortedItems();
-      for (const it of sorted) {
-        const isSel = it.uid === this.selectedUid;
-        if (isSel) {
-          const def = DECOR_MAP[it.id] || { w: 48, h: 48, layer: 'floor' };
-          const cy = def.layer === 'rug' || def.layer === 'wall' ? it.y : it.y - def.h * 0.4;
+          if (isMatch) {
+            const mt = this.matchAnim.t;
+            const mp = mt / this.matchAnim.dur;
+            // Gentle shake during 0.7s highlight window
+            gx += Math.sin(mt * 48 + r * 3.1 + c * 1.7) * 3.0;
+            gy += Math.cos(mt * 42 + c * 2.3) * 1.8;
+            if (mp < 0.78) {
+              sc *= 1.08 + 0.06 * Math.sin(mt * 24);
+            } else {
+              const shrink = 1 - (mp - 0.78) / 0.22;
+              sc *= Math.max(0.15, shrink * 1.15);
+              alpha = Math.max(0, shrink);
+            }
+            Art.glow(ctx, gx, gy, 28, '#ffd36b', 0.55 * alpha);
+          }
+
           ctx.save();
-          ctx.strokeStyle = '#ffd36b';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([5, 4]);
-          Art.roundRect(ctx, it.x - def.w * 0.6, cy - def.h * 0.6, def.w * 1.2, def.h * 1.2, 10);
-          ctx.stroke();
+          ctx.globalAlpha = alpha;
+          ctx.translate(gx, gy);
+          ctx.scale(sc, sc);
+          if (cell.sand) {
+            ctx.fillStyle = '#c89e6b';
+            Art.roundRect(ctx, -(this.cs - 10) / 2, -(this.cs - 10) / 2, this.cs - 10, this.cs - 10, 7); ctx.fill();
+            ctx.strokeStyle = isMatch ? '#fff6c2' : '#8c6338'; ctx.lineWidth = isMatch ? 2.6 : 2; ctx.stroke();
+            Art.text(ctx, 'CÁT', 0, 0, { size: 11, color: '#4d3118', weight: 800 });
+          } else {
+            drawMatchGemIcon(ctx, cell.type, 0, 0, 19, cell.special, t);
+          }
           ctx.restore();
         }
-        drawDecorItem(ctx, it.id, it.x, it.y, it.flip, t, 1);
       }
+      ctx.restore(); // end board clip
 
-      // Lumi admiring the room in top-left corner
-      Art.companion(ctx, 64, 248 + Math.sin(t * 2.5) * 4, {
-        state: d.items.length >= 4 ? 'happy' : 'idle',
-        t, face: 1, scale: 1.05,
-        accessory: G.state.companion && G.state.companion.accessory,
+      ctx.fillStyle = '#1d143b'; Art.roundRect(ctx, 476, 36, 326, 386, 14); ctx.fill();
+      ctx.strokeStyle = '#9a7444'; ctx.lineWidth = 2.2; ctx.stroke();
+
+      Art.text(ctx, MATCH_STAGES[this.stage].name, 639, 64, { size: 15, color: '#ffd36b', weight: 800 });
+      Art.text(ctx, `Màn ${this.stage + 1} / ${MATCH_STAGES.length}`, 639, 86, { size: 11, color: '#cbb8ff' });
+
+      ctx.fillStyle = this.moves <= 5 ? '#5e2340' : '#2f2361';
+      Art.roundRect(ctx, 544, 104, 190, 56, 12); ctx.fill();
+      ctx.strokeStyle = this.moves <= 5 ? '#ff6f9f' : '#9fe8ff'; ctx.lineWidth = 2; ctx.stroke();
+      Art.text(ctx, 'LƯỢT CÒN LẠI', 639, 120, { size: 10, color: '#d8ccff', weight: 700 });
+      Art.text(ctx, String(this.moves), 639, 143, { size: 22, color: this.moves <= 5 ? '#ff8fb8' : '#ffd36b', weight: 800 });
+
+      Art.text(ctx, 'MỤC TIÊU MÀN NÀY', 639, 184, { size: 12, color: '#ffe8a8', weight: 800 });
+      this.goals.forEach((g, i) => {
+        const gy = 204 + i * 54;
+        const done = g.got >= g.need;
+        ctx.fillStyle = done ? 'rgba(90,190,130,0.22)' : '#281e52';
+        Art.roundRect(ctx, 498, gy, 282, 44, 10); ctx.fill();
+        ctx.strokeStyle = done ? '#9ff0c4' : 'rgba(200,180,255,0.25)'; ctx.lineWidth = 1.6; ctx.stroke();
+        if (g.type === 'sand') {
+          ctx.fillStyle = '#c89e6b'; Art.roundRect(ctx, 514, gy + 10, 24, 24, 5); ctx.fill();
+          Art.text(ctx, 'Phá Ô Cát Khóa', 552, gy + 22, { size: 12, align: 'left', color: '#fff', weight: 700 });
+        } else {
+          drawMatchGemIcon(ctx, g.type, 526, gy + 22, 13, null, t);
+          Art.text(ctx, MATCH_GEMS[g.type].name, 552, gy + 22, { size: 12, align: 'left', color: '#fff', weight: 700 });
+        }
+        Art.text(ctx, done ? 'XONG ✓' : `${g.got} / ${g.need}`, 764, gy + 22, { size: 13, align: 'right', color: done ? '#9ff0c4' : '#ffd36b', weight: 800 });
       });
 
-      // Selected item Action Pills (Flip ↔ / Remove ✕)
-      const sel = d.items.find((x) => x.uid === this.selectedUid);
-      if (sel) {
-        const pills = this._actionPillRects(sel);
-        ctx.fillStyle = '#36276e';
-        Art.roundRect(ctx, pills.flip.x, pills.flip.y, pills.flip.w, pills.flip.h, 11); ctx.fill();
-        ctx.strokeStyle = '#b9a4ff'; ctx.lineWidth = 1.4; ctx.stroke();
-        Art.text(ctx, 'Lật ↔', pills.flip.x + 27, pills.flip.y + 11.5, { size: 10.5, color: '#fff' });
-
-        ctx.fillStyle = '#7a2e52';
-        Art.roundRect(ctx, pills.del.x, pills.del.y, pills.del.w, pills.del.h, 11); ctx.fill();
-        ctx.strokeStyle = '#ff9ec7'; ctx.lineWidth = 1.4; ctx.stroke();
-        Art.text(ctx, 'Xóa', pills.del.x + 27, pills.del.y + 11.5, { size: 10.5, color: '#fff' });
-      }
-
-      ctx.restore(); // end room clip
-      ctx.strokeStyle = 'rgba(255,235,195,0.4)';
-      ctx.lineWidth = 2;
-      Art.roundRect(ctx, 12, 12, 606, 456, 18);
-      ctx.stroke();
-
-      // --- Right Panel: Catalog & Controls (628..872 x 12..468) ---
-      ctx.fillStyle = 'rgba(24,16,56,0.92)';
-      Art.roundRect(ctx, 628, 12, 242, 456, 18);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(195,175,255,0.4)';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-
-      // Panel Header + Crystal Balance
-      Art.text(ctx, 'Đồ Trang Trí', 700, 31, { size: 15, color: '#fff6dc', weight: 800 });
-      Art.crystal(ctx, 804, 31, 6.5, '#9fe8ff', t, false);
-      Art.text(ctx, String(G.inv.crystals), 832, 31, { size: 14, color: '#9fe8ff', weight: 800 });
-
-      // 4 Category Tabs
-      const tabNames = ['Nội thất', 'Cây/Đèn', 'Xinh xắn', 'Kiểu'];
-      const tabW = 58;
-      for (let i = 0; i < 4; i++) {
-        const tx = 634 + i * (tabW + 2);
-        const on = this.tab === i;
-        ctx.fillStyle = on ? '#7b5cd6' : 'rgba(255,255,255,0.09)';
-        Art.roundRect(ctx, tx, 50, tabW, 28, 8);
-        ctx.fill();
-        Art.text(ctx, tabNames[i], tx + tabW / 2, 64.5, { size: 10.5, color: on ? '#fff' : '#cbbef0', weight: on ? 800 : 600 });
-      }
-
-      if (this.tab === 3) {
-        // Room Style Customization
-        Art.text(ctx, 'Màu Giấy Dán Tường', 749, 104, { size: 12, color: '#e6dcff' });
-        WALL_PALETTES.forEach((wpItem, i) => {
-          const r = { x: 642 + i * 44, y: 120, w: 38, h: 36 };
-          ctx.fillStyle = wpItem.top;
-          Art.roundRect(ctx, r.x, r.y, r.w, r.h, 8); ctx.fill();
-          ctx.strokeStyle = d.wall === i ? '#ffd36b' : 'rgba(255,255,255,0.25)';
-          ctx.lineWidth = d.wall === i ? 2.5 : 1.2;
-          ctx.stroke();
-        });
-
-        Art.text(ctx, 'Kiểu Sàn Nhà', 749, 198, { size: 12, color: '#e6dcff' });
-        FLOOR_STYLES.forEach((flItem, i) => {
-          const r = { x: 642 + i * 55, y: 214, w: 48, h: 36 };
-          ctx.fillStyle = flItem.c1;
-          Art.roundRect(ctx, r.x, r.y, r.w, r.h, 8); ctx.fill();
-          ctx.strokeStyle = d.floor === i ? '#ffd36b' : 'rgba(255,255,255,0.25)';
-          ctx.lineWidth = d.floor === i ? 2.5 : 1.2;
-          ctx.stroke();
-        });
-
-        Art.text(ctx, 'Khung Cảnh Cửa Sổ', 749, 290, { size: 12, color: '#e6dcff' });
-        WINDOW_VIEWS.forEach((wv, i) => {
-          const col = i % 2, row = Math.floor(i / 2);
-          const r = { x: 642 + col * 112, y: 306 + row * 44, w: 104, h: 36 };
-          ctx.fillStyle = d.windowView === i ? '#5e45b0' : 'rgba(255,255,255,0.09)';
-          Art.roundRect(ctx, r.x, r.y, r.w, r.h, 9); ctx.fill();
-          ctx.strokeStyle = d.windowView === i ? '#ffd36b' : 'rgba(255,255,255,0.2)';
-          ctx.lineWidth = 1.6; ctx.stroke();
-          Art.text(ctx, wv.name, r.x + r.w / 2, r.y + 18.5, { size: 10.5, color: '#fff' });
-        });
-      } else {
-        // Item Cards (2x3 grid)
-        const list = DECOR_CATALOG.filter((it) => it.tab === this.tab);
-        list.forEach((def, idx) => {
-          const col = idx % 2, row = Math.floor(idx / 2);
-          const r = { x: 638 + col * 114, y: 92 + row * 106, w: 108, h: 98 };
-          const unlocked = d.unlocked.includes(def.id) || def.cost === 0;
-
-          ctx.fillStyle = unlocked ? 'rgba(255,255,255,0.09)' : 'rgba(15,10,36,0.55)';
-          Art.roundRect(ctx, r.x, r.y, r.w, r.h, 11); ctx.fill();
-          ctx.strokeStyle = unlocked ? 'rgba(205,190,255,0.35)' : 'rgba(255,211,107,0.35)';
-          ctx.lineWidth = 1.3; ctx.stroke();
-
-          // Mini preview
-          const pScale = def.w > 90 ? 0.52 : def.h > 70 ? 0.52 : 0.68;
-          const pyOff = def.layer === 'rug' || def.layer === 'wall' ? r.y + 42 : r.y + 56;
-          drawDecorItem(ctx, def.id, r.x + r.w / 2, pyOff, false, t, pScale);
-
-          Art.text(ctx, itemLabel(def), r.x + r.w / 2, r.y + 73, { size: 10, color: '#fff' });
-          if (unlocked) {
-            Art.text(ctx, '+ Đặt', r.x + r.w / 2, r.y + 88, { size: 9.5, color: '#9ff0c4', weight: 800 });
-          } else {
-            Art.crystal(ctx, r.x + r.w / 2 - 14, r.y + 88, 4.2, '#9fe8ff', t, false);
-            Art.text(ctx, String(def.cost), r.x + r.w / 2 + 4, r.y + 88, { size: 10, color: '#ffd36b', weight: 800 });
-          }
-        });
-      }
-
-      // Save & Finish Button
-      const ready = d.items.length >= 4 || G.quest.isDone(4, 'decor');
-      ctx.fillStyle = ready ? '#58b874' : 'rgba(130,115,175,0.45)';
-      Art.roundRect(ctx, 638, 422, 224, 38, 12);
-      ctx.fill();
-      if (ready) {
-        ctx.strokeStyle = '#d9ffb8'; ctx.lineWidth = 1.8; ctx.stroke();
-      }
-      Art.text(
-        ctx,
-        ready ? 'Lưu phòng & Hoàn thành ♥' : `Đặt từ 4 món (${d.items.length}/4)`,
-        750, 441.5,
-        { size: 13, color: '#ffffff', weight: 800 }
-      );
+      Art.text(ctx, 'Ghép 4: Tia Sáng xóa hàng+cột', 639, 376, { size: 10.5, color: '#9fe8ff' });
+      Art.text(ctx, 'Ghép 5: Sao Cầu Vồng xóa sạch 1 loại!', 639, 396, { size: 10.5, color: '#ff9ec7' });
 
       ctx.restore();
     }
@@ -15114,246 +16112,237 @@ window.CONFIG = {
     ctx.restore();
   }
 
+  const CARE_ORDERS = [
+    { id: 'starberry', kind: 'treat', label: 'Dâu Ánh Sao',       col: '#ff9ec7' },
+    { id: 'honeybun',  kind: 'treat', label: 'Bánh Mật Ong',      col: '#ffd36b' },
+    { id: 'bobadrop',  kind: 'treat', label: 'Trà Sữa Trân Châu', col: '#c99eff' },
+    { id: 'pet',       kind: 'pet',   label: 'Vuốt Ve',           col: '#ff7aa8' },
+    { id: 'ball',      kind: 'ball',  label: 'Chuyền Bóng (×2)',  col: '#9fe8ff' },
+  ];
+
   class CompanionCareScene extends G.MinigameScene {
     constructor() {
       super();
+      this.hostAuthoritative = true;
       this.music = 'shore';
       this.controls = { joystick: false, jump: false, action: false };
       this.meta = {
         id: 'w4_care',
         world: 4,
         title: 'Tấm Thảm Ven Biển',
-        kind: 'Chăm Sóc Bạn Nhỏ',
-        intro: 'Thư giãn trên Tấm Thảm Hoàng Hôn ấm áp cùng {companion} nhé! Tung bánh ngọt, chơi chuyền Cuộn Len Sao, thử phụ kiện dễ thương và vuốt ve {companion} để buổi chiều tràn ngập niềm vui.',
+        kind: 'Tiệc Chiều Nhanh Tay',
+        intro: 'Buổi tiệc chiều ven biển cùng {companion} bắt đầu rồi! Hãy quan sát bong bóng suy nghĩ của {companion} và phục vụ đúng món, vuốt ve hoặc chuyền bóng kịp lúc trước khi hết kiên nhẫn nhé!',
         how: [
-          'Cho ăn: Chạm vào món ngon để tung cho {companion} (+No bụng & +Vui vẻ).',
-          'Chơi cùng: Tung Cuộn Len Sao nảy tưng tưng rồi chạm để chuyền qua lại — hoặc xoa trực tiếp lên {companion} để vuốt ve nhé!',
-          'Phụ kiện & Biểu cảm: Mở khóa phụ kiện xinh bằng Pha Lê và ngắm các biểu cảm đáng yêu!',
+          'Nhìn yêu cầu hiện trên đầu {companion}: Dâu Ánh Sao, Bánh Mật Ong, Trà Sữa Trân Châu, Vuốt Ve (chạm/xoa lên {companion}) hoặc Chuyền Bóng (chạm bóng 2-3 lần không để rơi!).',
+          'Hoàn thành đủ 10 yêu cầu trong 60 giây để thắng — tốc độ sẽ tăng dần qua 3 Đợt!',
+          'Phục vụ sai món, để bóng rơi hoặc hết thanh kiên nhẫn sẽ mất 1 Trái Tim (tối đa 3 Trái Tim).',
         ],
-        keys: 'Nhấp chuột / xoa để cho ăn, chuyền bóng & vuốt ve',
-        touch: 'Chạm món ăn, chạm cuộn len, hoặc xoa trực tiếp lên {companion} nhé!',
+        keys: 'Nhấp chuột đúng món ăn, vuốt ve hoặc đỡ bóng kịp lúc!',
+        touch: 'Chạm đúng món ăn, chạm/xoa lên {companion}, hoặc chạm bóng để đỡ!',
         replayable: true,
       };
     }
 
     initGame() {
       this.comp = ensureCompanionCare();
-      this.tab = 0; // 0 Feed, 1 Play, 2 Accessories, 3 Expressions
-      this.careActions = 0;
-      this.rally = 0;
+      this.tab = 0;
+      this.timeLeft = 60.0;
+      this.hearts = 3;
+      this.maxHearts = 3;
+      this.ordersDone = 0;
+      this.ordersGoal = 10;
+      this.combo = 0;
+      this.score = 0;
+      this.shake = 0;
 
-      // Lumi stage physics
-      this.lx = 285;
-      this.ly = 295;
-      this.baseY = 295;
-      this.lvx = 0;
+      this.lx = 275;
+      this.ly = 305;
+      this.baseY = 305;
       this.hopZ = 0;
       this.hopVz = 0;
       this.face = 1;
       this.pose = 'happy';
-      this.poseTimer = 1.2;
-      this.bubble = 'heart';
-      this.bubbleT = 1.4;
+      this.poseTimer = 1.0;
 
-      this.flyingTreat = null; // { id, sx, sy, tx, ty, t }
-      this.ball = null;        // { x, y, vx, vy, rot, cooldown }
+      this.order = null;
+      this.orderDelay = 0.45;
+      this.flyingTreat = null;
+      this.ball = null;
       this.rubDist = 0;
       this.lastPtr = null;
+      this._spawnNextOrder();
     }
 
-    _unlockExpr(ids) {
-      const ex = this.comp.expressions;
-      let added = false;
-      (Array.isArray(ids) ? ids : [ids]).forEach((id) => {
-        if (!ex.includes(id)) { ex.push(id); added = true; }
-      });
-      if (added) G.save.schedule();
+    _syncKeys() {
+      return ['timeLeft', 'hearts', 'ordersDone', 'combo', 'score', 'shake', 'lx', 'ly', 'hopZ', 'hopVz',
+        'face', 'pose', 'poseTimer', 'order', 'orderDelay', 'flyingTreat', 'ball'];
     }
-
-    _addJoy(dj, dh = 0) {
-      this.comp.joy = U.clamp(Math.round((this.comp.joy || 60) + dj), 0, 100);
-      this.comp.hunger = U.clamp(Math.round((this.comp.hunger || 60) + dh), 0, 100);
-      if (this.comp.joy >= 95) {
-        G.achieve('best_friends');
-        this._unlockExpr(['victory', 'sleep']);
+    exportSyncState() { return G.coop.snap(this, this._syncKeys()); }
+    importSyncState(st) {
+      if (!st) return;
+      if (st.hearts < this.hearts) G.audio.sfx('hurt');
+      if (st.ordersDone > this.ordersDone) G.audio.sfx('success');
+      G.coop.applySnap(this, st, this._syncKeys());
+    }
+    _guestUpdate(dt) {
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 20);
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
+      if (this.order) this.order.t = Math.max(0, this.order.t - dt);
+      if (this.ball) {
+        this.ball.vy += 410 * dt;
+        this.ball.x += this.ball.vx * dt;
+        this.ball.y += this.ball.vy * dt;
+        this.ball.rot += dt * 4;
       }
-      if (this.careActions >= 3 || (this.comp.joy >= 85 && this.careActions >= 1)) {
-        G.quest.complete(4, 'care');
-      }
-      G.save.schedule();
+      if (this.flyingTreat) this.flyingTreat.t = Math.min(1, this.flyingTreat.t + dt * 3.4);
     }
 
-    _hop(power = 180) {
-      if (this.hopZ <= 2) this.hopVz = power;
-    }
-
-    _emitStageFX(fn, lx, ly) {
-      const box = G.fitBox(840, 460, 10, 44, 10);
-      const vp = box.toView(lx, ly);
-      fn(this.ps, vp.x, vp.y);
-    }
-
-    hudText() {
-      return `${U.escape(cname())} · No bụng: <b>${Math.round(this.comp.hunger)}%</b> · Vui vẻ: <b>${Math.round(this.comp.joy)}%</b> · Pha lê: <b>${G.inv.crystals}</b>`;
-    }
-
-    _spawnBall() {
-      this.ball = {
-        x: 150, y: 150,
-        vx: 165, vy: -95,
-        rot: 0,
-        lumiCd: 0,
+    _spawnNextOrder() {
+      const wave = this.ordersDone < 3 ? 1 : this.ordersDone < 7 ? 2 : 3;
+      const baseDur = wave === 1 ? 7.2 : wave === 2 ? 5.6 : 4.4;
+      const pick = U.pick(CARE_ORDERS);
+      const hitsNeeded = pick.kind === 'ball' ? (wave >= 3 ? 3 : 2) : 1;
+      this.order = {
+        id: pick.id,
+        kind: pick.kind,
+        label: pick.kind === 'ball' ? `Chuyền Bóng (×${hitsNeeded})` : pick.label,
+        col: pick.col,
+        t: pick.kind === 'ball' ? baseDur + 2.4 : baseDur,
+        maxT: pick.kind === 'ball' ? baseDur + 2.4 : baseDur,
+        hitsNeeded,
+        hitsGot: 0,
       };
-      G.audio.sfx('pop', { pitch: 1.1 });
-      this.pose = 'excited';
-      this.poseTimer = 1.5;
-    }
-
-    onPointerDown(vx, vy) {
-      if (this.phase !== 'play') return;
-      const box = G.fitBox(840, 460, 10, 44, 10);
-      const p = box.toLocal(vx, vy);
-      this.lastPtr = p;
-
-      // 1. Right Panel Controls (x >= 536)
-      if (p.x >= 536) {
-        this._handlePanelTap(p.x, p.y);
-        return;
+      this.ball = null;
+      if (pick.kind === 'ball') {
+        this.ball = { x: 145, y: 155, vx: 135, vy: -140, rot: 0 };
+        G.audio.sfx('pop', { pitch: 1.15 });
       }
-
-      // 2. Tap Star Yarn Ball to volley!
-      if (this.ball && U.dist(p.x, p.y, this.ball.x, this.ball.y) < 42) {
-        this._volleyBall();
-        return;
-      }
-
-      // 3. Direct tap on Lumi to pet!
-      if (U.dist(p.x, p.y, this.lx, this.ly - this.hopZ) < 58) {
-        this._petLumi();
-        return;
-      }
-
-      // 4. If in Play tab and tapping arena, toss or volley ball toward Lumi!
-      if (this.tab === 1 && p.x > 30 && p.x < 525 && p.y > 90 && p.y < 430) {
-        if (!this.ball) this._spawnBall();
-        else this._volleyBall();
-      }
-    }
-
-    onPointerMove(vx, vy) {
-      if (this.phase !== 'play' || !G.input.pointer.down) return;
-      const box = G.fitBox(840, 460, 10, 44, 10);
-      const p = box.toLocal(vx, vy);
-      if (this.lastPtr && U.dist(p.x, p.y, this.lx, this.ly - this.hopZ) < 62) {
-        this.rubDist += U.dist(p.x, p.y, this.lastPtr.x, this.lastPtr.y);
-        if (this.rubDist > 52) {
-          this.rubDist = 0;
-          this._petLumi();
-        }
-      }
-      this.lastPtr = p;
-    }
-
-    onPointerUp() {
-      this.lastPtr = null;
-      this.rubDist = 0;
-    }
-
-    _petLumi() {
-      this.careActions++;
-      this._addJoy(8, 0);
-      this._unlockExpr(['happy', 'comfort']);
-      this.pose = 'comfort';
-      this.poseTimer = 1.4;
-      this.bubble = 'heart';
-      this.bubbleT = 1.4;
-      this._hop(115);
-      G.audio.sfx('purr', { gap: 0.12 });
-      this._emitStageFX((ps, x, y) => G.FX.hearts(ps, x, y, 6), this.lx, this.ly - 42);
-    }
-
-    _volleyBall() {
-      if (!this.ball) return;
-      const b = this.ball;
-      // Aim smoothly toward Lumi with an arc
-      const dx = this.lx - b.x;
-      b.vx = U.clamp(dx * 1.9 + U.rand(-35, 35), -260, 260);
-      b.vy = -U.rand(235, 290);
-      this.rally++;
-      this.careActions++;
-      this._addJoy(15, 0);
-      this._unlockExpr(['excited', 'jump', 'surprised']);
-      G.audio.sfx('pop', { pitch: Math.min(1.6, 1.0 + this.rally * 0.06) });
-      this._emitStageFX((ps, x, y) => G.FX.sparkle(ps, x, y, '#ffd36b', 8, 16), b.x, b.y);
-    }
-
-    _tossTreat(tr) {
-      if (this.flyingTreat) return;
-      this.flyingTreat = {
-        id: tr.id,
-        sx: 550, sy: 175,
-        tx: this.lx, ty: this.ly - 14,
-        t: 0,
-      };
-      G.audio.sfx('whoosh', { pitch: 1.3 });
       this.pose = 'curious';
       this.poseTimer = 0.8;
-      this.face = 1;
     }
 
-    _handlePanelTap(px, py) {
-      // 4 Tabs (y: 48..76)
-      const tw = 66;
-      for (let i = 0; i < 4; i++) {
-        const tx = 546 + i * (tw + 3);
-        if (U.pointInRect(px, py, { x: tx, y: 48, w: tw, h: 28 })) {
-          this.tab = i;
-          G.audio.sfx('page');
-          if (i === 1 && !this.ball) this._spawnBall();
-          return;
-        }
-      }
+    _completeOrder() {
+      this.ordersDone++;
+      this.combo++;
+      const bonus = Math.round((this.order ? (this.order.t / this.order.maxT) * 40 : 0) + this.combo * 15);
+      this.score += 100 + bonus;
+      this.comp.joy = U.clamp(Math.round((this.comp.joy || 60) + 8), 0, 100);
+      this.comp.hunger = U.clamp(Math.round((this.comp.hunger || 60) + 6), 0, 100);
+      this.pose = 'happy';
+      this.poseTimer = 1.0;
+      this._hop(175);
+      G.audio.sfx('success', { pitch: Math.min(1.4, 0.95 + this.combo * 0.05) });
+      const box = G.fitBox(840, 460, 10, 44, 10);
+      const vp = box.toView(this.lx, this.ly - 40);
+      G.FX.hearts(this.ps, vp.x, vp.y, 7);
+      this.order = null;
+      this.ball = null;
+      this.orderDelay = 0.4;
 
-      // Finish Care ♥ Button (bottom: x: 550..816, y: 404..442)
-      if (U.pointInRect(px, py, { x: 550, y: 404, w: 266, h: 38 })) {
-        const ready = this.careActions >= 3 || this.comp.joy >= 85 || G.quest.isDone(4, 'care');
-        if (!ready) {
-          G.audio.sfx('error');
-          G.ui.toast(`Cho ăn, chơi cùng hoặc vuốt ve ${cname()} thêm chút nữa nhé! (${this.careActions}/3)`, { time: 2200 });
-          return;
-        }
+      if (this.ordersDone >= this.ordersGoal) {
         G.quest.complete(4, 'care');
+        if (this.comp.joy >= 95) G.achieve('best_friends');
         G.save.write();
         this.finish({
           win: true,
-          score: Math.round(this.comp.joy),
+          score: this.score + Math.round(this.timeLeft * 10),
           title: cname() + ' Đang Tỏa Sáng Hạnh Phúc!',
-          text: `Sau những món bánh ngon, trò chơi bên biển và cái ôm ấm áp, {companion} cảm thấy thật bình yên ở Bờ Biển Yên Bình.`,
+          text: `Xuất sắc! Bạn đã hoàn thành đủ ${this.ordersGoal} yêu cầu của {companion} với ${this.hearts}/3 Trái Tim còn lại!`,
+          lines: [`Điểm số: ${this.score}`, `Thời gian còn lại: ${this.timeLeft.toFixed(1)}s`],
           firstRewards: [{ type: 'crystals', n: 15 }],
-          replayRewards: [{ type: 'crystals', n: 5 }],
+          replayRewards: [],
         });
-        return;
       }
+    }
+
+    _failOrder(reason) {
+      this.hearts--;
+      this.combo = 0;
+      this.shake = 10;
+      this.pose = 'surprised';
+      this.poseTimer = 1.0;
+      G.audio.sfx('hurt');
+      if (reason) G.ui.toast(reason, { time: 1400 });
+      this.order = null;
+      this.ball = null;
+      this.orderDelay = 0.55;
+      if (this.hearts <= 0) {
+        this.finish({
+          win: false,
+          score: this.score,
+          title: cname() + ' Hơi Dỗi Một Chút Rồi!',
+          text: `Bạn đã hoàn thành ${this.ordersDone}/${this.ordersGoal} yêu cầu. Để ý kỹ bong bóng suy nghĩ và đừng để bóng rơi nhé!`,
+        });
+      }
+    }
+
+    _hop(power = 160) { if (this.hopZ <= 2) this.hopVz = power; }
+
+    hudText() {
+      const h = '❤️'.repeat(Math.max(0, this.hearts)) + '🖤'.repeat(Math.max(0, this.maxHearts - this.hearts));
+      return `<span>${h}</span><span>Yêu cầu: <b>${this.ordersDone}/${this.ordersGoal}</b></span><span>⏱️ ${Math.max(0, this.timeLeft).toFixed(1)}s</span><span>Combo ×${this.combo}</span>`;
+    }
+
+    onPointerDown(vx, vy) {
+      if (this.phase !== 'play' || (G.coop && G.coop.mgFollower)) return;
+      const box = G.fitBox(840, 460, 10, 44, 10);
+      const p = box.toLocal(vx, vy);
+      this.lastPtr = p;
+      if (p.x >= 536) { this._handlePanelTap(p.x, p.y); return; }
+      if (this.ball && U.dist(p.x, p.y, this.ball.x, this.ball.y) < 52) { this._volleyBall(); return; }
+      if (U.dist(p.x, p.y, this.lx, this.ly - this.hopZ) < 62) { this._tryPet(); return; }
+    }
+
+    onPointerMove(vx, vy) {
+      if (this.phase !== 'play' || (G.coop && G.coop.mgFollower) || !G.input.pointer.down) return;
+      const box = G.fitBox(840, 460, 10, 44, 10);
+      const p = box.toLocal(vx, vy);
+      if (this.lastPtr && U.dist(p.x, p.y, this.lx, this.ly - this.hopZ) < 64) {
+        this.rubDist += U.dist(p.x, p.y, this.lastPtr.x, this.lastPtr.y);
+        if (this.rubDist > 56) { this.rubDist = 0; this._tryPet(); }
+      }
+      this.lastPtr = p;
+    }
+
+    onPointerUp() { this.lastPtr = null; this.rubDist = 0; }
+
+    _tryPet() {
+      if (!this.order) return;
+      if (this.order.kind === 'pet') { G.audio.sfx('purr', { gap: 0.1 }); this._completeOrder(); }
+      else this._failOrder(`${cname()} đang muốn ${this.order.label} cơ!`);
+    }
+
+    _volleyBall() {
+      if (!this.ball || !this.order || this.order.kind !== 'ball') return;
+      const b = this.ball;
+      b.vx = U.clamp((275 - b.x) * 1.4 + U.rand(-95, 95), -210, 210);
+      b.vy = -U.rand(290, 340);
+      this.order.hitsGot++;
+      G.audio.sfx('pop', { pitch: 1.05 + this.order.hitsGot * 0.14 });
+      const box = G.fitBox(840, 460, 10, 44, 10);
+      const vp = box.toView(b.x, b.y);
+      G.FX.sparkle(this.ps, vp.x, vp.y, '#ffd36b', 10, 16);
+      if (this.order.hitsGot >= this.order.hitsNeeded) this._completeOrder();
+    }
+
+    _handlePanelTap(px, py) {
+      if (U.pointInRect(px, py, { x: 548, y: 46, w: 132, h: 30 })) { this.tab = 0; G.audio.sfx('page'); return; }
+      if (U.pointInRect(px, py, { x: 686, y: 46, w: 132, h: 30 })) { this.tab = 1; G.audio.sfx('page'); return; }
 
       if (this.tab === 0) {
-        // Feed: 3 treat rows
         CARE_TREATS.forEach((tr, i) => {
-          const r = { x: 550, y: 94 + i * 86, w: 266, h: 74 };
-          if (U.pointInRect(px, py, r)) this._tossTreat(tr);
+          const r = { x: 550, y: 96 + i * 82, w: 266, h: 70 };
+          if (U.pointInRect(px, py, r)) {
+            if (!this.order || this.flyingTreat) return;
+            this.flyingTreat = { id: tr.id, sx: 550, sy: r.y + 35, tx: this.lx, ty: this.ly - 16, t: 0 };
+            G.audio.sfx('whoosh', { pitch: 1.3 });
+          }
         });
-      } else if (this.tab === 1) {
-        // Play buttons
-        if (U.pointInRect(px, py, { x: 550, y: 108, w: 266, h: 56 })) {
-          if (!this.ball) this._spawnBall();
-          else this._volleyBall();
-        } else if (U.pointInRect(px, py, { x: 550, y: 182, w: 266, h: 52 })) {
-          this._petLumi();
-        }
-      } else if (this.tab === 2) {
-        // Accessories (2 columns x 4 rows)
+        if (U.pointInRect(px, py, { x: 550, y: 348, w: 266, h: 66 })) this._tryPet();
+      } else {
         CARE_ACC_LIST.forEach((acc, i) => {
           const col = i % 2, row = Math.floor(i / 2);
-          const r = { x: 548 + col * 136, y: 88 + row * 74, w: 130, h: 66 };
+          const r = { x: 548 + col * 136, y: 92 + row * 74, w: 130, h: 66 };
           if (!U.pointInRect(px, py, r)) return;
           const owned = acc.id === null || this.comp.ownedAcc.includes(acc.id);
           if (!owned) {
@@ -15364,373 +16353,192 @@ window.CONFIG = {
             }
             this.comp.ownedAcc.push(acc.id);
             G.audio.sfx('unlock');
-          }
+          } else G.audio.sfx('pop');
           this.comp.accessory = acc.id;
-          this.careActions++;
-          this._addJoy(6, 0);
-          this._unlockExpr(['curious', 'victory']);
-          this.pose = 'victory';
-          this.poseTimer = 1.8;
-          this.bubble = 'star';
-          this.bubbleT = 1.6;
-          this._hop(155);
-          G.audio.sfx('sparkle');
-          this._emitStageFX((ps, x, y) => G.FX.burst(ps, x, y, ['#ffd36b', '#ff9ec7', '#9fe8ff'], 22), this.lx, this.ly - 25);
           G.save.schedule();
-        });
-      } else if (this.tab === 3) {
-        // Expressions (3x3 grid)
-        CARE_EXPRESSIONS.forEach((ex, i) => {
-          const col = i % 3, row = Math.floor(i / 3);
-          const r = { x: 548 + col * 90, y: 94 + row * 86, w: 84, h: 74 };
-          if (!U.pointInRect(px, py, r)) return;
-          if (!this.comp.expressions.includes(ex.id)) {
-            G.audio.sfx('error');
-            G.ui.toast('Cho ăn & chơi cùng ' + cname() + ' để mở thêm biểu cảm nhé!', { time: 1800 });
-            return;
-          }
-          this.pose = ex.id;
-          this.poseTimer = 2.4;
-          this.bubble = ex.id === 'sleep' ? 'zzz' : ex.id === 'excited' || ex.id === 'victory' ? 'star' : 'music';
-          this.bubbleT = 2.0;
-          this._hop(ex.id === 'sleep' ? 0 : 130);
-          G.audio.tone(587 + i * 45, 0.25, 0.1);
         });
       }
     }
 
     playUpdate(dt) {
-      if (this.poseTimer > 0) {
-        this.poseTimer -= dt;
-        if (this.poseTimer <= 0) this.pose = this.comp.joy >= 80 ? 'happy' : 'idle';
-      }
-      if (this.bubbleT > 0) {
-        this.bubbleT -= dt;
-        if (this.bubbleT <= 0) this.bubble = null;
-      }
-
-      // Lumi hop physics
+      if (G.coop && G.coop.mgFollower) { this._guestUpdate(dt); return; }
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 20);
+      if (this.poseTimer > 0) { this.poseTimer -= dt; if (this.poseTimer <= 0) this.pose = 'idle'; }
       if (this.hopZ > 0 || this.hopVz !== 0) {
-        this.hopVz -= 560 * dt;
         this.hopZ += this.hopVz * dt;
+        this.hopVz -= 560 * dt;
         if (this.hopZ <= 0) { this.hopZ = 0; this.hopVz = 0; }
       }
 
-      // Flying treat arc
+      this.timeLeft -= dt;
+      if (this.timeLeft <= 0) {
+        this.timeLeft = 0;
+        this.finish({
+          win: false,
+          score: this.score,
+          title: 'Hết Giờ Tiệc Chiều Mất Rồi!',
+          text: `Bạn đã hoàn thành ${this.ordersDone}/${this.ordersGoal} yêu cầu! Nhanh tay hơn một chút là kịp ngay nhé!`,
+        });
+        return;
+      }
+
       if (this.flyingTreat) {
-        const ft = this.flyingTreat;
-        ft.t = Math.min(1, ft.t + dt * 2.1);
-        ft.tx = this.lx;
-        if (ft.t >= 1) {
+        this.flyingTreat.t += dt * 3.4;
+        if (this.flyingTreat.t >= 1) {
+          const tid = this.flyingTreat.id;
           this.flyingTreat = null;
-          this.careActions++;
-          this._addJoy(10, 20);
-          this._unlockExpr(['happy', 'comfort', 'curious']);
-          this.pose = 'happy';
-          this.poseTimer = 1.8;
-          this.bubble = 'heart';
-          this.bubbleT = 1.6;
-          this._hop(165);
-          G.audio.sfx('eat');
-          G.audio.sfx('heal', { gap: 0 });
-          this._emitStageFX((ps, x, y) => {
-            G.FX.hearts(ps, x, y - 24, 6);
-            G.FX.dust(ps, x, y, '#ffe4b8', 7);
-          }, this.lx, this.ly - 18);
+          if (this.order && this.order.kind === 'treat' && this.order.id === tid) this._completeOrder();
+          else if (this.order) this._failOrder(`Nhầm món rồi! ${cname()} đang muốn ${this.order.label} cơ!`);
         }
       }
 
-      // Bouncy Star Yarn Ball physics & Lumi AI chase!
       if (this.ball) {
         const b = this.ball;
-        b.lumiCd = Math.max(0, b.lumiCd - dt);
-        b.vy += 420 * dt;
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-        b.rot += b.vx * 0.015 * dt;
+        b.vy += 410 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += dt * 4;
+        if (b.x < 58) { b.x = 58; b.vx = Math.abs(b.vx); }
+        if (b.x > 492) { b.x = 492; b.vx = -Math.abs(b.vx); }
+        if (b.y < 86) { b.y = 86; b.vy = Math.abs(b.vy) * 0.5; }
+        if (b.y > 390) this._failOrder('Ôi, bóng rơi xuống thảm mất rồi!');
+      }
 
-        // Blanket arena walls & floor
-        if (b.x < 52) { b.x = 52; b.vx = Math.abs(b.vx) * 0.85; G.audio.sfx('step', { vol: 0.5 }); }
-        if (b.x > 505) { b.x = 505; b.vx = -Math.abs(b.vx) * 0.85; G.audio.sfx('step', { vol: 0.5 }); }
-        if (b.y > 372) {
-          b.y = 372;
-          b.vy = -Math.max(150, Math.abs(b.vy) * 0.78);
-          b.vx *= 0.94;
-        }
-
-        // Lumi playfully chases ball horizontally
-        const targetX = U.clamp(b.x, 120, 445);
-        const dx = targetX - this.lx;
-        this.lx = U.damp(this.lx, targetX, 3.6, dt);
-        if (Math.abs(dx) > 4) this.face = dx > 0 ? 1 : -1;
-
-        // Lumi bats the ball back upward when it comes close!
-        if (b.lumiCd <= 0 && U.dist(b.x, b.y, this.lx, this.ly - this.hopZ) < 56 && b.vy > -40) {
-          b.lumiCd = 0.45;
-          b.vy = -U.rand(255, 305);
-          b.vx = (b.x < 280 ? 1 : -1) * U.rand(95, 175);
-          this._hop(175);
-          this.pose = 'jump';
-          this.poseTimer = 0.85;
-          this.bubble = '!';
-          this.bubbleT = 0.7;
-          G.audio.sfx('pop', { pitch: 1.25 });
-          this._emitStageFX((ps, x, y) => G.FX.sparkle(ps, x, y, '#ff9ec7', 6, 14), b.x, b.y);
-        }
+      if (this.order) {
+        this.order.t -= dt;
+        if (this.order.t <= 0) this._failOrder(`${cname()} đợi lâu quá mất rồi!`);
       } else {
-        // Gently return Lumi to center of blanket
-        this.lx = U.damp(this.lx, 280, 3, dt);
+        this.orderDelay -= dt;
+        if (this.orderDelay <= 0) this._spawnNextOrder();
       }
     }
 
     playRender(ctx) {
       const t = this.t;
-      Art.sky(ctx, G.view.w, G.view.h, ['#231952', '#523887', '#a85f9c', '#ffad87']);
-
+      G.resetTransform(ctx);
+      const vw = G.view.w, vh = G.view.h;
+      Art.sky(ctx, vw, vh, ['#261848', '#56306e', '#a85a7c']);
       const box = G.fitBox(840, 460, 10, 44, 10);
       ctx.save();
       box.apply(ctx);
+      if (this.shake > 0) ctx.translate((Math.random() - 0.5) * this.shake, (Math.random() - 0.5) * this.shake);
 
-      // --- Left Arena: Sunset Beach & Cozy Blanket (12..526 x 12..448) ---
+      ctx.fillStyle = '#251a48'; Art.roundRect(ctx, 4, 4, 832, 452, 20); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,211,107,0.45)'; ctx.lineWidth = 2.5; ctx.stroke();
+
       ctx.save();
-      Art.roundRect(ctx, 12, 12, 514, 436, 18);
-      ctx.clip();
+      Art.roundRect(ctx, 16, 16, 510, 428, 14); ctx.clip();
 
-      // Warm sunset sky & ocean horizon
-      const sg = ctx.createLinearGradient(0, 12, 0, 255);
-      sg.addColorStop(0, '#3a2973'); sg.addColorStop(0.5, '#b8689f'); sg.addColorStop(1, '#ffd599');
-      ctx.fillStyle = sg; ctx.fillRect(12, 12, 514, 243);
-      Art.glow(ctx, 270, 185, 95, '#ffc878', 0.5);
-      ctx.fillStyle = '#fff5cf';
-      ctx.beginPath(); ctx.arc(270, 188, 28, 0, TAU); ctx.fill();
+      const bg = ctx.createLinearGradient(0, 16, 0, 260);
+      bg.addColorStop(0, '#5a3d8c'); bg.addColorStop(0.55, '#c7729b'); bg.addColorStop(1, '#ffbe8a');
+      ctx.fillStyle = bg; ctx.fillRect(16, 16, 510, 240);
+      Art.glow(ctx, 270, 200, 120, '#fff0b8', 0.8);
+      ctx.fillStyle = '#fff5cf'; ctx.beginPath(); ctx.arc(270, 204, 34, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#d47092'; ctx.fillRect(16, 204, 510, 58);
+      ctx.fillStyle = '#f2cfa3'; ctx.fillRect(16, 260, 510, 184);
 
-      // Shimmering sea strip & golden beach sand
-      ctx.fillStyle = '#4aa8c2';
-      ctx.fillRect(12, 212, 514, 46);
-      ctx.fillStyle = '#f5d29d';
-      ctx.fillRect(12, 252, 514, 196);
+      ctx.fillStyle = '#fff3e8'; Art.roundRect(ctx, 68, 296, 404, 124, 18); ctx.fill();
+      ctx.strokeStyle = '#ff9ec7'; ctx.lineWidth = 4; ctx.stroke();
 
-      // Overhead fairy string lights across top of arena
-      ctx.strokeStyle = '#5c3f68';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(12, 34); ctx.quadraticCurveTo(270, 74, 526, 30); ctx.stroke();
-      for (let i = 0; i <= 8; i++) {
-        const u = i / 8;
-        const lx = U.lerp(28, 510, u);
-        const ly = 33 + Math.sin(u * Math.PI) * 38;
-        const col = i % 2 === 0 ? '#ffd36b' : '#ff9ec7';
-        Art.glow(ctx, lx, ly, 16, col, 0.5 + 0.15 * Math.sin(t * 3 + i));
-        ctx.fillStyle = '#fffaf0';
-        ctx.beginPath(); ctx.arc(lx, ly, 3.2, 0, TAU); ctx.fill();
-      }
-
-      // Large Woven Picnic Blanket in foreground
-      ctx.fillStyle = '#fff3e4';
-      Art.roundRect(ctx, 54, 268, 430, 148, 24);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,158,199,0.34)';
-      for (let gx = 70; gx < 465; gx += 36) {
-        for (let gy = 280; gy < 402; gy += 28) {
-          if (((gx + gy) / 4) % 2 === 0) Art.roundRect(ctx, gx, gy, 20, 15, 4), ctx.fill();
-        }
-      }
-      ctx.strokeStyle = '#e894b8';
-      ctx.lineWidth = 3;
-      Art.roundRect(ctx, 54, 268, 430, 148, 24);
-      ctx.stroke();
-
-      // Plush corner pillows
-      ctx.fillStyle = '#b9a4ff';
-      ctx.beginPath(); ctx.ellipse(98, 304, 28, 15, -0.2, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ffd36b';
-      ctx.beginPath(); ctx.ellipse(438, 312, 26, 14, 0.22, 0, TAU); ctx.fill();
-
-      // Top-left Status Card (Fullness & Happiness meters)
-      ctx.fillStyle = 'rgba(24,16,56,0.78)';
-      Art.roundRect(ctx, 24, 62, 206, 66, 12);
-      ctx.fill();
-      const drawMeter = (label, val, y, c1, c2) => {
-        Art.text(ctx, label, 34, y, { size: 11, align: 'left', color: '#f0e6ff' });
-        ctx.fillStyle = 'rgba(255,255,255,0.16)';
-        Art.roundRect(ctx, 98, y - 6, 118, 12, 6); ctx.fill();
-        const g = ctx.createLinearGradient(98, 0, 216, 0);
-        g.addColorStop(0, c1); g.addColorStop(1, c2);
-        ctx.fillStyle = g;
-        Art.roundRect(ctx, 98, y - 6, Math.max(8, 118 * (val / 100)), 12, 6); ctx.fill();
-      };
-      drawMeter('No bụng', this.comp.hunger, 82, '#ffb36b', '#ffd36b');
-      drawMeter('Vui vẻ', this.comp.joy, 108, '#ff8fb8', '#b9a4ff');
-
-      // Large Center Companion (scale: 3.0)!
-      Art.shadow(ctx, this.lx, this.baseY + 38, 38 - this.hopZ * 0.12, 12, 0.25);
+      Art.shadow(ctx, this.lx, this.ly + 14, 34, 10, 0.25);
       Art.companion(ctx, this.lx, this.ly - this.hopZ, {
-        state: this.pose || 'idle',
-        t,
-        face: this.face,
-        scale: 3.0,
-        accessory: this.comp.accessory,
+        state: this.pose, face: this.face, t, scale: 1.5, accessory: this.comp.accessory,
       });
-      if (this.bubble) {
-        Art.bubbleIcon(ctx, this.lx + 38, this.ly - this.hopZ - 64, this.bubble, t);
+
+      if (this.order) {
+        const bx = this.lx, by = 114;
+        const pct = U.clamp(this.order.t / this.order.maxT, 0, 1);
+        ctx.fillStyle = 'rgba(26, 18, 56, 0.92)';
+        Art.roundRect(ctx, bx - 118, by - 46, 236, 86, 16); ctx.fill();
+        ctx.strokeStyle = pct < 0.3 ? '#ff6f9f' : this.order.col;
+        ctx.lineWidth = 2.6; ctx.stroke();
+
+        Art.text(ctx, `${cname()} ĐANG MUỐN:`, bx, by - 26, { size: 10, color: '#d6c8ff', weight: 700 });
+        const sub = this.order.kind === 'ball'
+          ? `${this.order.label} (${this.order.hitsGot}/${this.order.hitsNeeded})`
+          : this.order.label;
+        Art.text(ctx, sub, bx, by - 2, { size: 16, color: this.order.col, weight: 800 });
+
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        Art.roundRect(ctx, bx - 96, by + 18, 192, 10, 5); ctx.fill();
+        ctx.fillStyle = pct < 0.3 ? '#ff6f9f' : pct < 0.6 ? '#ffd36b' : '#9ff0c4';
+        Art.roundRect(ctx, bx - 96, by + 18, Math.max(4, 192 * pct), 10, 5); ctx.fill();
       }
 
-      // Flying Treat Arc
       if (this.flyingTreat) {
         const ft = this.flyingTreat;
-        const fx = U.lerp(ft.sx, ft.tx, ft.t);
-        const fy = U.lerp(ft.sy, ft.ty, ft.t) - Math.sin(ft.t * Math.PI) * 95;
-        drawTreatIcon(ctx, ft.id, fx, fy, 1.15, t);
+        const x = U.lerp(ft.sx, ft.tx, ft.t);
+        const y = U.lerp(ft.sy, ft.ty, ft.t) - Math.sin(ft.t * Math.PI) * 95;
+        drawTreatIcon(ctx, ft.id, x, y, 1.0);
       }
 
-      // Bouncy Star Yarn Ball
       if (this.ball) {
         const b = this.ball;
-        Art.shadow(ctx, b.x, 388, 16, 5, 0.2);
-        ctx.save();
-        ctx.translate(b.x, b.y);
-        ctx.rotate(b.rot);
-        Art.glow(ctx, 0, 0, 28, '#ffd36b', 0.45);
-        ctx.fillStyle = '#ff8fb8';
-        ctx.beginPath(); ctx.arc(0, 0, 17, 0, TAU); ctx.fill();
-        ctx.strokeStyle = '#ffcce0';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(-3, -2, 12, 0.2, 2.5); ctx.moveTo(-12, 4); ctx.quadraticCurveTo(0, -6, 12, 6); ctx.stroke();
-        ctx.fillStyle = '#ffd36b';
-        Art.starPath(ctx, 0, 0, 9, 4, 5); ctx.fill();
+        Art.glow(ctx, b.x, b.y, 34, '#9fe8ff', 0.65);
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+        ctx.fillStyle = '#ff9ec7'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.stroke();
+        Art.starPath(ctx, 0, 0, 10, 4.5, 5, 0); ctx.fillStyle = '#fff6c2'; ctx.fill();
         ctx.restore();
-        if (this.rally > 0) {
-          Art.text(ctx, `Chuyền ×${this.rally}!`, 440, 82, { size: 14, color: '#ffd36b', stroke: '#241854', strokeWidth: 3.5, weight: 800 });
-        }
+        Art.text(ctx, 'CHẠM ĐỠ!', b.x, b.y - 28, { size: 10.5, color: '#fff6c2', stroke: '#1a1038', strokeWidth: 3, weight: 800 });
       }
 
-      Art.text(ctx, `Mẹo: Chạm hoặc xoa ${cname()} để nghe tiếng rừ rừ & thả tim ♥`, 269, 434, { size: 10.5, color: '#6b475c' });
+      const wave = this.ordersDone < 3 ? 1 : this.ordersDone < 7 ? 2 : 3;
+      ctx.fillStyle = 'rgba(20,14,48,0.78)';
+      Art.roundRect(ctx, 26, 24, 152, 26, 13); ctx.fill();
+      Art.text(ctx, `Đợt ${wave}/3 · Mục tiêu ${this.ordersDone}/${this.ordersGoal}`, 102, 37.5, { size: 10.5, color: '#ffd36b', weight: 700 });
 
-      ctx.restore(); // end arena clip
-      ctx.strokeStyle = 'rgba(255,230,190,0.4)';
-      ctx.lineWidth = 2;
-      Art.roundRect(ctx, 12, 12, 514, 436, 18);
-      ctx.stroke();
+      ctx.restore();
 
-      // --- Right Panel: 4 Care Tabs (538..828 x 12..448) ---
-      ctx.fillStyle = 'rgba(24,16,56,0.92)';
-      Art.roundRect(ctx, 538, 12, 290, 436, 18);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(205,185,255,0.4)';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
+      ctx.fillStyle = '#2d2154'; Art.roundRect(ctx, 536, 16, 288, 428, 14); ctx.fill();
+      ctx.strokeStyle = 'rgba(200,180,255,0.28)'; ctx.lineWidth = 1.5; ctx.stroke();
+      Art.text(ctx, 'Tấm Thảm Ven Biển', 680, 32, { size: 13.5, color: '#ffe4a8', weight: 800 });
 
-      Art.text(ctx, 'Giỏ Đồ Của ' + cname(), 642, 30, { size: 15, color: '#fff5dc', weight: 800 });
-      Art.crystal(ctx, 768, 30, 6.5, '#9fe8ff', t, false);
-      Art.text(ctx, String(G.inv.crystals), 798, 30, { size: 14, color: '#9fe8ff', weight: 800 });
-
-      // 4 Tabs
-      const tabs = ['Cho ăn', 'Chơi cùng', 'Phụ kiện', 'Biểu cảm'];
-      const tw = 66;
-      for (let i = 0; i < 4; i++) {
-        const tx = 546 + i * (tw + 3);
-        const on = this.tab === i;
-        ctx.fillStyle = on ? '#ff7aa8' : 'rgba(255,255,255,0.09)';
-        Art.roundRect(ctx, tx, 48, tw, 28, 8);
-        ctx.fill();
-        Art.text(ctx, tabs[i], tx + tw / 2, 62.5, { size: 10.5, color: '#fff', weight: on ? 800 : 600 });
-      }
+      const tabs = ['Phục vụ', 'Phụ kiện'];
+      tabs.forEach((lb, i) => {
+        const tx = 548 + i * 138;
+        ctx.fillStyle = this.tab === i ? '#ff7aa8' : 'rgba(255,255,255,0.09)';
+        Art.roundRect(ctx, tx, 46, 132, 30, 9); ctx.fill();
+        Art.text(ctx, lb, tx + 66, 61.5, { size: 11, color: '#fff', weight: this.tab === i ? 800 : 600 });
+      });
 
       if (this.tab === 0) {
-        // Feed Tab
         CARE_TREATS.forEach((tr, i) => {
-          const r = { x: 550, y: 94 + i * 86, w: 266, h: 74 };
-          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          const r = { x: 550, y: 96 + i * 82, w: 266, h: 70 };
+          const isWanted = this.order && this.order.kind === 'treat' && this.order.id === tr.id;
+          ctx.fillStyle = isWanted ? 'rgba(255, 211, 107, 0.22)' : 'rgba(255,255,255,0.08)';
           Art.roundRect(ctx, r.x, r.y, r.w, r.h, 12); ctx.fill();
-          ctx.strokeStyle = 'rgba(255,190,220,0.35)'; ctx.lineWidth = 1.3; ctx.stroke();
-          drawTreatIcon(ctx, tr.id, r.x + 38, r.y + 37, 1.15, t);
-          Art.text(ctx, tr.name, r.x + 76, r.y + 27, { size: 13.5, align: 'left', color: '#fff', weight: 800 });
-          Art.text(ctx, tr.desc, r.x + 76, r.y + 49, { size: 10.5, align: 'left', color: '#9ff0c4' });
-          Art.text(ctx, 'Tung ▸', r.x + 232, r.y + 37, { size: 12, color: '#ffd36b', weight: 800 });
+          ctx.strokeStyle = isWanted ? '#ffd36b' : 'rgba(255,220,160,0.3)';
+          ctx.lineWidth = isWanted ? 2.4 : 1.4; ctx.stroke();
+          drawTreatIcon(ctx, tr.id, r.x + 36, r.y + 35, 1.0);
+          Art.text(ctx, tr.name, r.x + 72, r.y + 28, { size: 13, align: 'left', color: '#fff', weight: 800 });
+          Art.text(ctx, 'Chạm để tung cho ' + cname(), r.x + 72, r.y + 48, { size: 10, align: 'left', color: '#d4c8ff' });
         });
-      } else if (this.tab === 1) {
-        // Play Tab
-        ctx.fillStyle = '#6c52c9';
-        Art.roundRect(ctx, 550, 108, 266, 56, 14); ctx.fill();
-        ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 1.6; ctx.stroke();
-        Art.text(ctx, this.ball ? 'Chuyền Cuộn Len Sao! ★' : 'Tung Cuộn Len Sao! ★', 683, 136, { size: 14, color: '#fff', weight: 800 });
 
-        ctx.fillStyle = 'rgba(255,158,199,0.22)';
-        Art.roundRect(ctx, 550, 182, 266, 52, 14); ctx.fill();
-        ctx.strokeStyle = '#ff9ec7'; ctx.lineWidth = 1.4; ctx.stroke();
-        Art.text(ctx, `Xoa đầu ${cname()} thật êm ♥`, 683, 208, { size: 13.5, color: '#fff', weight: 700 });
-
-        Art.text(ctx, 'Chạm vào cuộn len đang nảy trên', 683, 274, { size: 11.5, color: '#d8cef5' });
-        Art.text(ctx, `tấm thảm để chuyền qua lại cùng ${cname()}!`, 683, 294, { size: 11.5, color: '#d8cef5' });
-        Art.text(ctx, `Lượt chuyền cao nhất: ${this.rally}`, 683, 330, { size: 13, color: '#ffd36b', weight: 800 });
-      } else if (this.tab === 2) {
-        // Accessories Tab (7 options in 2x4 grid)
+        const petWanted = this.order && this.order.kind === 'pet';
+        ctx.fillStyle = petWanted ? 'rgba(255, 122, 168, 0.34)' : 'rgba(255,122,168,0.16)';
+        Art.roundRect(ctx, 550, 348, 266, 66, 12); ctx.fill();
+        ctx.strokeStyle = petWanted ? '#ffd36b' : '#ff9ec7';
+        ctx.lineWidth = petWanted ? 2.4 : 1.6; ctx.stroke();
+        Art.text(ctx, '♥ Vuốt Ve ' + cname(), 683, 374, { size: 14, color: '#fff', weight: 800 });
+        Art.text(ctx, '(Hoặc chạm trực tiếp lên bé!)', 683, 396, { size: 10.5, color: '#ffe0ee' });
+      } else {
         CARE_ACC_LIST.forEach((acc, i) => {
           const col = i % 2, row = Math.floor(i / 2);
-          const r = { x: 548 + col * 136, y: 88 + row * 74, w: 130, h: 66 };
+          const r = { x: 548 + col * 136, y: 92 + row * 74, w: 130, h: 66 };
           const owned = acc.id === null || this.comp.ownedAcc.includes(acc.id);
-          const equipped = (this.comp.accessory || null) === acc.id;
-
-          ctx.fillStyle = equipped ? 'rgba(123,92,214,0.55)' : 'rgba(255,255,255,0.08)';
+          const equipped = this.comp.accessory === acc.id;
+          ctx.fillStyle = equipped ? 'rgba(159,240,196,0.22)' : owned ? 'rgba(255,255,255,0.08)' : 'rgba(18,12,40,0.55)';
           Art.roundRect(ctx, r.x, r.y, r.w, r.h, 11); ctx.fill();
-          ctx.strokeStyle = equipped ? '#ffd36b' : 'rgba(255,255,255,0.2)';
-          ctx.lineWidth = equipped ? 2.2 : 1.2; ctx.stroke();
-
-          // Mini Lumi head/accessory preview
-          ctx.save();
-          ctx.translate(r.x + 26, r.y + 36);
-          ctx.scale(0.95, 0.95);
-          ctx.fillStyle = '#efe6ff';
-          ctx.beginPath(); ctx.arc(0, 0, 10, 0, TAU); ctx.fill();
-          if (acc.id) Art.accessory(ctx, acc.id, t);
-          ctx.restore();
-
-          Art.text(ctx, acc.name, r.x + 50, r.y + 24, { size: 10.5, align: 'left', color: '#fff', weight: 700 });
-          if (equipped) {
-            Art.text(ctx, 'Đang đeo ✓', r.x + 50, r.y + 44, { size: 10, align: 'left', color: '#ffd36b', weight: 800 });
-          } else if (owned) {
-            Art.text(ctx, 'Đeo', r.x + 50, r.y + 44, { size: 10, align: 'left', color: '#9ff0c4', weight: 700 });
-          } else {
-            Art.crystal(ctx, r.x + 56, r.y + 44, 4, '#9fe8ff', t, false);
-            Art.text(ctx, String(acc.cost), r.x + 66, r.y + 44, { size: 10, align: 'left', color: '#ffd36b', weight: 800 });
-          }
-        });
-      } else if (this.tab === 3) {
-        // Expressions Tab (3x3 grid)
-        CARE_EXPRESSIONS.forEach((ex, i) => {
-          const col = i % 3, row = Math.floor(i / 3);
-          const r = { x: 548 + col * 90, y: 94 + row * 86, w: 84, h: 74 };
-          const unlocked = this.comp.expressions.includes(ex.id);
-          const active = this.pose === ex.id;
-
-          ctx.fillStyle = active ? 'rgba(255,122,168,0.4)' : unlocked ? 'rgba(255,255,255,0.08)' : 'rgba(15,10,36,0.55)';
-          Art.roundRect(ctx, r.x, r.y, r.w, r.h, 11); ctx.fill();
-          ctx.strokeStyle = active ? '#ffd36b' : 'rgba(255,255,255,0.2)';
-          ctx.lineWidth = active ? 2 : 1.2; ctx.stroke();
-
-          if (unlocked) {
-            Art.companion(ctx, r.x + 42, r.y + 32, { state: ex.id, t, scale: 0.95 });
-            Art.text(ctx, ex.label, r.x + 42, r.y + 60, { size: 10, color: '#fff', weight: 700 });
-          } else {
-            Art.text(ctx, '?', r.x + 42, r.y + 30, { size: 18, color: 'rgba(255,255,255,0.35)', weight: 800 });
-            Art.text(ctx, 'Chưa mở', r.x + 42, r.y + 58, { size: 9.5, color: 'rgba(255,255,255,0.4)' });
+          ctx.strokeStyle = equipped ? '#9ff0c4' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = equipped ? 2.2 : 1.2; ctx.stroke();
+          Art.companion(ctx, r.x + 28, r.y + 38, { state: 'happy', t, scale: 0.72, accessory: acc.id });
+          Art.text(ctx, acc.name, r.x + 56, r.y + 24, { size: 10.5, align: 'left', color: '#fff', weight: 700 });
+          if (equipped) Art.text(ctx, 'Đang đeo ✓', r.x + 56, r.y + 44, { size: 9.5, align: 'left', color: '#9ff0c4', weight: 700 });
+          else if (owned) Art.text(ctx, 'Đeo lên', r.x + 56, r.y + 44, { size: 9.5, align: 'left', color: '#cfe0ff' });
+          else {
+            Art.crystal(ctx, r.x + 60, r.y + 43, 4.5, '#7fe8ff', t, false);
+            Art.text(ctx, String(acc.cost), r.x + 70, r.y + 44, { size: 10, align: 'left', color: '#ffd36b', weight: 800 });
           }
         });
       }
-
-      // Finish Care ♥ Button
-      const ready = this.careActions >= 3 || this.comp.joy >= 85 || G.quest.isDone(4, 'care');
-      ctx.fillStyle = ready ? '#58b874' : 'rgba(130,115,175,0.45)';
-      Art.roundRect(ctx, 550, 404, 266, 38, 12);
-      ctx.fill();
-      if (ready) {
-        ctx.strokeStyle = '#d9ffb8'; ctx.lineWidth = 1.8; ctx.stroke();
-      }
-      Art.text(
-        ctx,
-        ready ? 'Xong ♥' : `Chơi cùng nhau (${Math.min(3, this.careActions)}/3)`,
-        683, 423.5,
-        { size: 13, color: '#ffffff', weight: 800 }
-      );
 
       ctx.restore();
     }
@@ -16300,81 +17108,187 @@ window.CONFIG = {
   /*  MINI-GAME B: 'w5_connect' — Star Connection                       */
   /* ================================================================== */
   // Hand-crafted Hamiltonian path graphs: solution [0, 1, ..., N-1] + decoy edges!
-  const CONSTELLATION_STAGES = [
-    {
-      name: 'Đôi Cánh Nhỏ',
-      subtitle: 'Nối cả 6 vì sao thành một đường liền · Đi qua ★1 → ★2 → ★3 theo thứ tự',
-      nodes: [
-        { x: 185, y: 285, milestone: 1 }, // 0
-        { x: 285, y: 175 },               // 1
-        { x: 420, y: 130 },               // 2
-        { x: 445, y: 255, milestone: 2 }, // 3
-        { x: 575, y: 175 },               // 4
-        { x: 660, y: 295, milestone: 3 }, // 5
-      ],
-      extraEdges: [[0, 3], [1, 4], [2, 5]],
-      silhouette(ctx) {
-        ctx.beginPath();
-        ctx.moveTo(165, 295);
-        ctx.quadraticCurveTo(280, 110, 430, 115);
-        ctx.quadraticCurveTo(560, 120, 680, 305);
-        ctx.quadraticCurveTo(520, 270, 440, 280);
-        ctx.quadraticCurveTo(300, 290, 165, 295);
-        ctx.fill();
+  // 4 escalating stages × 2 distinct variants (A/B) so replaying feels fresh!
+  const CONSTELLATION_VARIANTS = [
+    // Stage 1 (7 stars, 3 milestones)
+    [
+      {
+        name: 'Đôi Cánh Nhỏ',
+        subtitle: 'Nối cả 7 vì sao thành một đường liền · Đi qua ★1 → ★2 → ★3',
+        nodes: [
+          { x: 165, y: 295, milestone: 1 }, // 0
+          { x: 255, y: 185 },               // 1
+          { x: 355, y: 245 },               // 2
+          { x: 425, y: 130, milestone: 2 }, // 3
+          { x: 525, y: 220 },               // 4
+          { x: 615, y: 165 },               // 5
+          { x: 680, y: 300, milestone: 3 }, // 6
+        ],
+        extraEdges: [[0, 2], [1, 3], [2, 4], [3, 5], [4, 6]],
+        silhouette(ctx) {
+          ctx.beginPath();
+          ctx.moveTo(155, 305); ctx.quadraticCurveTo(280, 110, 425, 115);
+          ctx.quadraticCurveTo(570, 120, 690, 310); ctx.quadraticCurveTo(520, 265, 425, 275);
+          ctx.quadraticCurveTo(300, 285, 155, 305); ctx.fill();
+        },
       },
-    },
-    {
-      name: 'Đôi Đèn Lồng Sao',
-      subtitle: 'Dệt cả 8 vì sao bằng một tia sáng liền mạch · ★1 → ★2 → ★3',
-      nodes: [
-        { x: 165, y: 235, milestone: 1 }, // 0
-        { x: 255, y: 135 },               // 1
-        { x: 365, y: 185 },               // 2
-        { x: 270, y: 315 },               // 3
-        { x: 455, y: 315, milestone: 2 }, // 4
-        { x: 505, y: 185 },               // 5
-        { x: 615, y: 135 },               // 6
-        { x: 685, y: 265, milestone: 3 }, // 7
-      ],
-      extraEdges: [[0, 3], [1, 5], [2, 4], [5, 7]],
-      silhouette(ctx) {
-        for (const cx of [268, 595]) {
-          Art.roundRect(ctx, cx - 72, 130, 144, 195, 36);
-          ctx.fill();
-        }
+      {
+        name: 'Cánh Diều Gió',
+        subtitle: 'Nối cả 7 vì sao thành một đường liền · Đi qua ★1 → ★2 → ★3',
+        nodes: [
+          { x: 185, y: 225, milestone: 1 }, // 0
+          { x: 305, y: 130 },               // 1
+          { x: 430, y: 210 },               // 2
+          { x: 325, y: 325, milestone: 2 }, // 3
+          { x: 485, y: 325 },               // 4
+          { x: 565, y: 185 },               // 5
+          { x: 685, y: 265, milestone: 3 }, // 6
+        ],
+        extraEdges: [[0, 3], [1, 5], [2, 4], [2, 5], [4, 6]],
+        silhouette(ctx) {
+          ctx.beginPath();
+          ctx.moveTo(175, 225); ctx.lineTo(310, 118); ctx.lineTo(575, 175);
+          ctx.lineTo(695, 270); ctx.lineTo(485, 340); ctx.lineTo(320, 338); ctx.closePath(); ctx.fill();
+        },
       },
-    },
-    {
-      name: 'Vương Miện Năm Tháng',
-      subtitle: 'Kết nối cả 10 vì sao của vương miện bầu trời · ★1 → ★2 → ★3',
-      nodes: [
-        { x: 150, y: 315, milestone: 1 }, // 0
-        { x: 195, y: 170 },               // 1
-        { x: 300, y: 245 },               // 2
-        { x: 335, y: 125 },               // 3
-        { x: 420, y: 225, milestone: 2 }, // 4
-        { x: 420, y: 335 },               // 5
-        { x: 525, y: 245 },               // 6
-        { x: 515, y: 125 },               // 7
-        { x: 645, y: 170 },               // 8
-        { x: 690, y: 315, milestone: 3 }, // 9
-      ],
-      extraEdges: [[0, 2], [0, 5], [2, 4], [4, 7], [6, 9]],
-      silhouette(ctx) {
-        ctx.beginPath();
-        ctx.moveTo(145, 325);
-        ctx.lineTo(190, 155);
-        ctx.lineTo(300, 235);
-        ctx.lineTo(340, 115);
-        ctx.lineTo(420, 210);
-        ctx.lineTo(515, 115);
-        ctx.lineTo(540, 235);
-        ctx.lineTo(650, 155);
-        ctx.lineTo(695, 325);
-        ctx.closePath();
-        ctx.fill();
+    ],
+    // Stage 2 (8-9 stars, 3 milestones)
+    [
+      {
+        name: 'Đôi Đèn Lồng Sao',
+        subtitle: 'Dệt cả 8 vì sao bằng một tia sáng liền mạch · ★1 → ★2 → ★3',
+        nodes: [
+          { x: 165, y: 235, milestone: 1 }, // 0
+          { x: 255, y: 135 },               // 1
+          { x: 365, y: 185 },               // 2
+          { x: 270, y: 315 },               // 3
+          { x: 455, y: 315, milestone: 2 }, // 4
+          { x: 505, y: 185 },               // 5
+          { x: 615, y: 135 },               // 6
+          { x: 685, y: 265, milestone: 3 }, // 7
+        ],
+        extraEdges: [[0, 3], [1, 5], [2, 4], [3, 5], [5, 7], [2, 6]],
+        silhouette(ctx) {
+          for (const cx of [268, 595]) { Art.roundRect(ctx, cx - 72, 130, 144, 195, 36); ctx.fill(); }
+        },
       },
-    },
+      {
+        name: 'Đồng Hồ Cát Tinh Hà',
+        subtitle: 'Dệt cả 9 vì sao bằng một tia sáng liền mạch · ★1 → ★2 → ★3',
+        nodes: [
+          { x: 205, y: 135, milestone: 1 }, // 0
+          { x: 345, y: 120 },               // 1
+          { x: 495, y: 120 },               // 2
+          { x: 635, y: 135 },               // 3
+          { x: 420, y: 230, milestone: 2 }, // 4
+          { x: 245, y: 270 },               // 5
+          { x: 205, y: 345 },               // 6
+          { x: 420, y: 355 },               // 7
+          { x: 635, y: 335, milestone: 3 }, // 8
+        ],
+        extraEdges: [[0, 4], [1, 4], [2, 4], [4, 7], [4, 8], [5, 7], [3, 8]],
+        silhouette(ctx) {
+          ctx.beginPath();
+          ctx.moveTo(190, 120); ctx.lineTo(650, 120); ctx.lineTo(445, 230);
+          ctx.lineTo(650, 355); ctx.lineTo(190, 355); ctx.lineTo(395, 230); ctx.closePath(); ctx.fill();
+        },
+      },
+    ],
+    // Stage 3 (10 stars, 4 milestones!)
+    [
+      {
+        name: 'Vương Miện Năm Tháng',
+        subtitle: 'Kết nối cả 10 vì sao · Đi qua 4 mốc ★1 → ★2 → ★3 → ★4',
+        nodes: [
+          { x: 145, y: 315, milestone: 1 }, // 0
+          { x: 195, y: 165 },               // 1
+          { x: 300, y: 245 },               // 2
+          { x: 335, y: 125, milestone: 2 }, // 3
+          { x: 420, y: 225 },               // 4
+          { x: 420, y: 335 },               // 5
+          { x: 525, y: 245, milestone: 3 }, // 6
+          { x: 515, y: 125 },               // 7
+          { x: 645, y: 165 },               // 8
+          { x: 695, y: 315, milestone: 4 }, // 9
+        ],
+        extraEdges: [[0, 2], [0, 5], [1, 3], [2, 4], [3, 7], [4, 7], [5, 9], [6, 9]],
+        silhouette(ctx) {
+          ctx.beginPath();
+          ctx.moveTo(140, 325); ctx.lineTo(190, 155); ctx.lineTo(300, 235); ctx.lineTo(340, 115);
+          ctx.lineTo(420, 210); ctx.lineTo(515, 115); ctx.lineTo(540, 235); ctx.lineTo(650, 155);
+          ctx.lineTo(700, 325); ctx.closePath(); ctx.fill();
+        },
+      },
+      {
+        name: 'Chiếc Thuyền Ánh Trăng',
+        subtitle: 'Kết nối cả 10 vì sao · Đi qua 4 mốc ★1 → ★2 → ★3 → ★4',
+        nodes: [
+          { x: 155, y: 265, milestone: 1 }, // 0
+          { x: 255, y: 335 },               // 1
+          { x: 375, y: 350 },               // 2
+          { x: 310, y: 240, milestone: 2 }, // 3
+          { x: 270, y: 145 },               // 4
+          { x: 425, y: 118 },               // 5
+          { x: 455, y: 235, milestone: 3 }, // 6
+          { x: 575, y: 165 },               // 7
+          { x: 565, y: 335 },               // 8
+          { x: 690, y: 265, milestone: 4 }, // 9
+        ],
+        extraEdges: [[0, 3], [0, 4], [1, 3], [2, 6], [2, 8], [3, 5], [5, 7], [6, 9], [7, 9]],
+        silhouette(ctx) {
+          ctx.beginPath();
+          ctx.moveTo(145, 265); ctx.quadraticCurveTo(420, 385, 700, 265);
+          ctx.lineTo(580, 155); ctx.lineTo(425, 110); ctx.lineTo(260, 140); ctx.closePath(); ctx.fill();
+        },
+      },
+    ],
+    // Stage 4 (NEW HARD STAGE: 12 stars, 4 milestones!)
+    [
+      {
+        name: 'Trái Tim Ngân Hà',
+        subtitle: 'Màn cuối! Dệt cả 12 vì sao · Đi qua ★1 → ★2 → ★3 → ★4',
+        nodes: [
+          { x: 420, y: 365, milestone: 1 }, // 0 bottom tip
+          { x: 295, y: 320 },               // 1
+          { x: 185, y: 245 },               // 2
+          { x: 175, y: 150, milestone: 2 }, // 3
+          { x: 280, y: 115 },               // 4
+          { x: 360, y: 195 },               // 5
+          { x: 420, y: 265 },               // 6 center
+          { x: 480, y: 195, milestone: 3 }, // 7
+          { x: 560, y: 115 },               // 8
+          { x: 665, y: 150 },               // 9
+          { x: 655, y: 245 },               // 10
+          { x: 545, y: 320, milestone: 4 }, // 11
+        ],
+        extraEdges: [[0, 6], [0, 11], [1, 6], [2, 5], [3, 5], [4, 7], [5, 7], [6, 11], [7, 10], [8, 10]],
+        silhouette(ctx) {
+          Art.heartPath(ctx, 420, 235, 145); ctx.fill();
+        },
+      },
+      {
+        name: 'La Bàn Vô Cực',
+        subtitle: 'Màn cuối! Dệt cả 12 vì sao · Đi qua ★1 → ★2 → ★3 → ★4',
+        nodes: [
+          { x: 145, y: 235, milestone: 1 }, // 0
+          { x: 225, y: 135 },               // 1
+          { x: 335, y: 195 },               // 2
+          { x: 420, y: 115, milestone: 2 }, // 3
+          { x: 515, y: 195 },               // 4
+          { x: 420, y: 255 },               // 5
+          { x: 255, y: 295 },               // 6
+          { x: 355, y: 360, milestone: 3 }, // 7
+          { x: 505, y: 355 },               // 8
+          { x: 605, y: 285 },               // 9
+          { x: 625, y: 145 },               // 10
+          { x: 705, y: 235, milestone: 4 }, // 11
+        ],
+        extraEdges: [[0, 2], [0, 6], [1, 3], [2, 5], [2, 6], [3, 10], [4, 9], [4, 10], [5, 7], [5, 8], [8, 11]],
+        silhouette(ctx) {
+          Art.starPath(ctx, 425, 235, 165, 75, 4, 0); ctx.fill();
+        },
+      },
+    ],
   ];
 
   class StarConnectionScene extends G.MinigameScene {
@@ -16387,10 +17301,10 @@ window.CONFIG = {
         world: 5,
         title: 'Kết Nối Vì Sao',
         kind: 'Giải Đố Vẽ Chòm Sao',
-        intro: 'Hãy giúp Galileo vẽ lại ba chòm sao trên bầu trời nhé! Dệt một tia sáng liền mạch đi qua TẤT CẢ các vì sao dọc theo những đường dẫn mờ.',
+        intro: 'Hãy giúp Galileo vẽ lại bốn chòm sao trên bầu trời nhé! Dệt một tia sáng liền mạch đi qua TẤT CẢ các vì sao dọc theo những đường dẫn mờ — mỗi lần chơi lại chòm sao sẽ đổi mới!',
         how: [
           'Nhấn hoặc kéo từ sao này sang sao khác theo các đường dẫn ánh sao mờ để đi qua mỗi sao đúng một lần.',
-          'Những ngôi sao đánh số mốc (1 → 2 → 3) phải được đi qua theo đúng thứ tự tăng dần nhé!',
+          'Những ngôi sao đánh số mốc (★1 → ★2 → ★3 → ★4) phải được đi qua theo đúng thứ tự tăng dần nhé!',
           'Chạm vào ngôi sao liền trước hoặc nút Quay lại để lùi một bước, hoặc nút Làm mới để vẽ lại từ đầu.',
         ],
         keys: 'Nhấn hoặc kéo qua các vì sao · Z/Backspace Quay lại · R Làm mới',
@@ -16398,6 +17312,12 @@ window.CONFIG = {
         replayable: true,
       };
       this.sf = new Art.StarField(95, 840, 460, 509);
+      this._retryCount = 0;
+    }
+
+    retry() {
+      this._retryCount = (this._retryCount || 0) + 1;
+      super.retry();
     }
 
     enter(params = {}) {
@@ -16415,6 +17335,10 @@ window.CONFIG = {
     }
 
     initGame() {
+      const plays = (G.progress && G.progress.mg && G.progress.mg(this.meta.id).plays) || 0;
+      const runIdx = plays + (this._retryCount || 0);
+      this._variant = runIdx % 2;
+      this._mirror = Math.floor(runIdx / 2) % 2 === 1;
       this.stageIdx = 0;
       this.totalMoves = 0;
       this.dragging = false;
@@ -16428,9 +17352,17 @@ window.CONFIG = {
 
     _loadStage(idx) {
       this.stageIdx = idx;
-      const st = CONSTELLATION_STAGES[idx];
+      const pool = CONSTELLATION_VARIANTS[idx];
+      const st = pool[this._variant % pool.length];
       this.stage = st;
-      this.nodes = st.nodes.map((n, i) => ({ x: n.x, y: n.y, milestone: n.milestone || 0, idx: i, pop: 0 }));
+      this.nodes = st.nodes.map((n, i) => ({
+        x: this._mirror ? (840 - n.x) : n.x,
+        y: n.y,
+        milestone: n.milestone || 0,
+        idx: i,
+        pop: 0,
+      }));
+      this.maxMilestone = this.nodes.reduce((mx, n) => Math.max(mx, n.milestone || 0), 0);
       this.edges = [];
       this.adj = Array.from({ length: this.nodes.length }, () => new Set());
       const addE = (a, b) => {
@@ -16520,7 +17452,7 @@ window.CONFIG = {
       // Remaining milestones check: don't allow finishing on final node if a milestone was skipped
       if (this.path.length + 1 === this.nodes.length) {
         const afterNext = n.milestone === needed ? needed + 1 : needed;
-        if (afterNext <= 3) {
+        if (afterNext <= this.maxMilestone) {
           this._showWarn(`Bạn vẫn còn cần đi qua ★${afterNext} trên đường nối đấy!`);
           return;
         }
@@ -16552,8 +17484,8 @@ window.CONFIG = {
 
     hudText() {
       const nextM = this._nextMilestoneNeeded();
-      const mTxt = nextM <= 3 ? `Tiếp ★${nextM}` : 'Đủ các mốc ★';
-      return `<span>Bản đồ ${this.stageIdx + 1}/3: ${this.stage.name}</span><span>Sao ${this.path.length}/${this.nodes.length}</span><span>${mTxt}</span>`;
+      const mTxt = nextM <= this.maxMilestone ? `Tiếp ★${nextM}` : 'Đủ các mốc ★';
+      return `<span>Bản đồ ${this.stageIdx + 1}/${CONSTELLATION_VARIANTS.length}: ${this.stage.name}</span><span>Sao ${this.path.length}/${this.nodes.length}</span><span>${mTxt}</span>`;
     }
 
     _hitNode(lx, ly, r = 28) {
@@ -16604,17 +17536,17 @@ window.CONFIG = {
         this.bloom += dt;
         if (this.bloom >= 1.15) {
           this.bloomDone = true;
-          if (this.stageIdx < CONSTELLATION_STAGES.length - 1) {
+          if (this.stageIdx < CONSTELLATION_VARIANTS.length - 1) {
             this._loadStage(this.stageIdx + 1);
           } else {
             this.finish({
               win: true,
-              score: Math.max(600, 1200 - this.totalMoves * 8),
+              score: Math.max(600, 1500 - this.totalMoves * 8),
               title: 'Bản Đồ Sao Đã Dệt Xong!',
-              text: 'Cả ba chòm sao đều đang tỏa sáng lung linh khắp vòm trời của Galileo.',
-              lines: ['Chòm sao hoàn thành: 3 / 3'],
+              text: 'Cả bốn chòm sao đều đang tỏa sáng lung linh khắp vòm trời của Galileo.',
+              lines: ['Chòm sao hoàn thành: 4 / 4'],
               firstRewards: [{ type: 'crystals', n: 18 }],
-              replayRewards: [{ type: 'crystals', n: 5 }],
+              replayRewards: [],
             });
           }
         }
@@ -16653,6 +17585,7 @@ window.CONFIG = {
       if (this.bloom > 0) {
         const bk = G.Ease.outCubic(Math.min(1, this.bloom / 0.55));
         ctx.save();
+        if (this._mirror) { ctx.translate(840, 0); ctx.scale(-1, 1); }
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = `rgba(159, 232, 255, ${0.22 * bk})`;
         this.stage.silhouette(ctx);
@@ -16667,7 +17600,7 @@ window.CONFIG = {
       ctx.strokeStyle = 'rgba(255, 220, 150, 0.35)';
       ctx.lineWidth = 1.2;
       ctx.stroke();
-      Art.text(ctx, `Màn ${this.stageIdx + 1}/3 — ${this.stage.name}`, 420, 29, { size: 14, color: '#ffd36b', weight: 800 });
+      Art.text(ctx, `Màn ${this.stageIdx + 1}/${CONSTELLATION_VARIANTS.length} — ${this.stage.name}`, 420, 29, { size: 14, color: '#ffd36b', weight: 800 });
       Art.text(ctx, this.warnTimer > 0 ? this.warnMsg : this.stage.subtitle, 420, 47, {
         size: 11.5, color: this.warnTimer > 0 ? '#ff9ec7' : '#d8d0ff',
       });
