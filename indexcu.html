@@ -2818,12 +2818,8 @@ window.CONFIG = {
     render(ctx) {
       const vw = G.view.w, vh = G.view.h, t = G.time;
 
-      // 1. Pure deep starry night sky (NO aurora, NO ground, NO characters)
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, vh);
-      skyGrad.addColorStop(0, '#04081a');
-      skyGrad.addColorStop(0.55, '#091433');
-      skyGrad.addColorStop(1, '#10204a');
-      ctx.fillStyle = skyGrad;
+  // 1. Pure black background
+      ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, vw, vh);
 
       // 2. Glowing Full Moon + soft cinematic moonlight halo
